@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createAccountSchema } from "../users/user.schemas.js";
 import { paginationQuerySchema, searchField, statusFilterField } from "../../utils/queryParams.js";
+import { clearable } from "../../utils/schemaHelpers.js";
 import { INSTITUTION_TYPES } from "./institution.constants.js";
 
 const nameField = z
@@ -19,16 +20,6 @@ const codeField = z
   .regex(/^[A-Z0-9-]+$/, "Code can only contain letters, numbers and hyphens");
 
 const typeField = z.enum(INSTITUTION_TYPES, { error: "Institution type must be school or college" });
-
-/**
- * An optional field that can also be cleared: "" or null means "remove it",
- * and leaving it out means "don't change it".
- */
-const clearable = (schema) =>
-  z
-    .union([schema, z.literal(""), z.null()])
-    .optional()
-    .transform((value) => (value === "" ? null : value));
 
 const contactEmail = z.string().trim().toLowerCase().max(254).email("Enter a valid contact email");
 const phone = z

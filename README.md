@@ -4,7 +4,7 @@
 
 ResQLearn is a disaster preparedness and response education platform for schools and colleges. Students learn about disasters, practise emergency decision-making through interactive simulations, and institutions track and improve their preparedness.
 
-> **Status:** Phase 2 (institution & user management) is complete. Learning content, quizzes and simulations are not built yet; see the [roadmap](#roadmap).
+> **Status:** Phase 3 (disaster learning modules) is complete. Quizzes and simulations are not built yet; see the [roadmap](#roadmap).
 
 ## Tech stack
 
@@ -31,6 +31,7 @@ ResQLearn/
 │       ├── routes/                 # ProtectedRoute, PublicOnlyRoute
 │       ├── features/auth/          # auth API calls, AuthProvider, useAuth, forms, validation
 │       ├── features/institutions/  # institution + people management: API calls, forms, lists
+│       ├── features/learning/      # modules, lessons, progress: API calls, forms, cards, lesson viewer
 │       ├── components/ui/          # Button, TextField, Select, Modal, ConfirmDialog, Pagination, ...
 │       ├── hooks/                  # useApiData (cancellable loading), useDebouncedValue, ...
 │       ├── services/apiClient.js   # the one Axios instance (cookies + error handling)
@@ -48,8 +49,11 @@ ResQLearn/
 │   │   │   ├── users/              # User model, roles, schemas, service, GET /api/users
 │   │   │   ├── institutions/       # Institution model, schemas, service, access middleware,
 │   │   │   │                       # routes for institutions and their admins/teachers/students
-│   │   │   └── learning/ quizzes/ simulations/ progress/   # later phases
-│   │   └── utils/                  # ApiError, password, institutionScope, pagination, queryParams, transaction
+│   │   │   ├── learning/           # LearningModule + Lesson models, access rules, services, routes
+│   │   │   ├── progress/           # LearningProgress model, calculation, routes
+│   │   │   └── quizzes/ simulations/   # later phases
+│   │   └── utils/                  # ApiError, password, institutionScope, pagination, queryParams,
+│   │                               # transaction, mediaUrls (safe image/video links), schemaHelpers
 │   ├── scripts/createSuperAdmin.js # creates the first super admin (no API for this)
 │   └── tests/
 │       ├── unit/                   # no database needed
@@ -270,6 +274,86 @@ POST /api/institutions
 - **Failed logins:** 10 per 15 minutes per **IP + email**. Students in one school usually share an IP address, so this stops guessing one account without locking out the whole class.
 - **Registrations:** 50 per hour per IP.
 
+## Learning modules
+
+### Global and institution modules
+
+Every module has an owner, stored as `scope` plus `institution`:
+
+| `scope` | `institution` | Managed by | Seen by (once published) |
+| --- | --- | --- | --- |
+| `global` | always `null` | super admins | everyone |
+| `institution` | always set | that institution's admins and super admins | that institution's users only |
+
+The database model enforces this pairing: a global module can't hold an institution, and an institution module can't be missing one. Modules start as **drafts**. Only the people who manage a module can see its drafts. Publishing needs at least one lesson.
+
+A module has a title, description, **category**, **difficulty** (`beginner`, `intermediate`, `advanced`), estimated duration in minutes, an optional https thumbnail, and up to 10 learning objectives. Titles must be unique per audience: globally, or within one institution. Titles are compared case-insensitively and ignoring extra spaces.
+
+**Disaster categories:** `earthquake`, `flood`, `cyclone`, `fire`, `landslide`, `tsunami`, `drought`, `heatwave`, `lightning`, `industrial_accident`, `biological_hazard`, `other`. Input such as "Industrial accident" is normalised. To add a category, append it in `server/src/modules/learning/learning.constants.js` and `client/src/features/learning/constants.js`.
+
+### Lessons
+
+Each lesson belongs to one module and has a title, an optional short description, a content type, an order (1, 2, 3, …, set by the server) and an estimated duration.
+
+| Content type | Needs |
+| --- | --- |
+| `text` | lesson text (plain text, up to 20,000 characters) |
+| `image` | an image URL (text optional, e.g. a caption) |
+| `video` | a video URL (text optional) |
+| `mixed` | lesson text and an image and/or a video |
+
+**Media safety:**
+- Links must be `https://` on a public domain name; IP addresses, `localhost`, `javascript:` and `data:` are rejected.
+- Videos must be YouTube or Vimeo links, or direct `.mp4`, `.webm` or `.ogg` files.
+- The app never embeds a raw URL. It builds the player address from the parsed video ID, using `youtube-nocookie.com` or `player.vimeo.com`.
+- Lesson text is shown as plain text and never interpreted as HTML.
+
+### Permissions
+
+| Action | Super admin | Institution admin | Teacher / Student |
+| --- | --- | --- | --- |
+| View published global modules and lessons | ✅ | ✅ | ✅ |
+| View own institution's published modules | ✅ all | ✅ (and drafts) | ✅ |
+| Create global modules | ✅ | – | – |
+| Create institution modules | ✅ any institution | ✅ own only | – |
+| Edit, publish/unpublish, delete modules; add, edit, delete, reorder lessons | ✅ all | ✅ own institution's only | – |
+| Track own progress | – | – | ✅ |
+
+- Hidden modules (drafts, other institutions' modules, deleted modules) answer **404**, so changing an ID reveals nothing.
+- Modules you can see but not manage answer **403** to change attempts, for example an institution admin editing a global module.
+- `scope`, `institution`, `status`, `createdBy` and `updatedBy` can't be sent in an edit (**403**). Institution admins can't send `scope` or `institution` at all.
+- Users of a deactivated institution get **403** on all learning routes. Users without an institution (public sign-ups) see published global modules only.
+
+### Endpoints
+
+| Method | Path | Who | Description |
+| --- | --- | --- | --- |
+| GET | `/api/modules` | anyone logged in | Modules you may see: `?page&limit&search&category&difficulty&scope&status&institution` (filters only narrow results) |
+| POST | `/api/modules` | super admin, institution admin | Create (as a draft). Super admins send `scope` (and `institution` when `scope` is `institution`) |
+| GET | `/api/modules/:id` | anyone who can see it | Details, with `lessonCount` and `canManage` |
+| PATCH | `/api/modules/:id` | managers | Update title, description, category, difficulty, duration, thumbnail, objectives |
+| DELETE | `/api/modules/:id` | managers | Delete the module, its lessons and all progress in it |
+| PATCH | `/api/modules/:id/status` | managers | `{ "status": "published" }` or `{ "status": "draft" }` |
+| GET | `/api/modules/:id/lessons` | anyone who can see it | Lesson summaries in order |
+| POST | `/api/modules/:id/lessons` | managers | Add a lesson at the end |
+| PUT | `/api/modules/:id/lessons/order` | managers | `{ "lessonIds": [...] }`: every lesson exactly once, in the new order |
+| GET | `/api/modules/:id/lessons/:lessonId` | anyone who can see it | Full lesson |
+| PATCH | `/api/modules/:id/lessons/:lessonId` | managers | Update (content rules are re-checked) |
+| DELETE | `/api/modules/:id/lessons/:lessonId` | managers | Delete and renumber. The last lesson of a published module can't be deleted (409) |
+| GET | `/api/modules/:id/progress` | students, teachers | Your progress in this module |
+| POST / DELETE | `/api/modules/:id/progress/lessons/:lessonId` | students, teachers | Mark a lesson completed / not completed |
+| PUT | `/api/modules/:id/progress/last-lesson` | students, teachers | `{ "lessonId" }`: where to continue next time |
+| GET | `/api/progress` | students, teachers | Your progress in all modules you can still see |
+
+### Learning progress
+
+There is one record per user and module, enforced by a unique index. It stores the completed lessons, the last lesson opened, the completion percentage, and the start, last-access and completion dates.
+
+- **Only your own.** Progress always belongs to the logged-in account. No route takes a user ID, so nobody can read or change someone else's progress.
+- **Only visible modules.** You can only record progress in modules you can see, and only for lessons that belong to that module. Otherwise the answer is 404.
+- **Percentage.** It's calculated from the module's current lessons and rounded down, so it only reaches 100% when every lesson is done. Completing a lesson twice counts once.
+- **Recalculation.** When lessons are added or removed, everyone's stored progress for that module is recalculated in one database update. Deleting a module deletes its progress.
+
 ## Scripts
 
 Run from the project root:
@@ -300,7 +384,7 @@ Tests never read `server/.env` and never touch your Atlas database. Integration 
 0. **Foundations** ✅: project structure, env validation, error handling, Tailwind, dev proxy
 1. **Authentication & authorization** ✅: register / login / logout / me, roles, institution isolation helpers
 2. **Institution & user management** ✅: institutions, admin provisioning, teachers and students, dashboards
-3. **Learning modules**: disaster modules and lessons
+3. **Learning modules** ✅: global and institution modules, lessons, learner experience, progress tracking
 4. **Quizzes**: server-side scoring and feedback
 5. **Simulations**: branching emergency decision scenarios
 6. **Progress & dashboards**

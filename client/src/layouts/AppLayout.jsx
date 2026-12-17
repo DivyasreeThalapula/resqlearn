@@ -1,9 +1,15 @@
 import { useState } from 'react'
-import { Link, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
 import { Logo } from '../components/ui/Logo'
-import { ROLE_LABELS } from '../constants/roles'
+import { ROLE_LABELS, ROLES } from '../constants/roles'
 import { useAuth } from '../features/auth/useAuth'
+
+const navItems = (role) => [
+  { to: '/dashboard', label: role === ROLES.SUPER_ADMIN ? 'Institutions' : role === ROLES.INSTITUTION_ADMIN ? 'My institution' : 'Home' },
+  { to: '/learn', label: 'Learn' },
+  ...(role === ROLES.SUPER_ADMIN || role === ROLES.INSTITUTION_ADMIN ? [{ to: '/manage/modules', label: 'Manage modules' }] : []),
+]
 
 export function AppLayout() {
   const { user, logout } = useAuth()
@@ -33,6 +39,24 @@ export function AppLayout() {
           </div>
         </div>
       </header>
+      <nav aria-label="Main" className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-6">
+          {navItems(user.role).map(({ to, label }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === '/dashboard'}
+              className={({ isActive }) =>
+                `-mb-px border-b-2 px-3 py-3 text-sm font-semibold whitespace-nowrap ${
+                  isActive ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`
+              }
+            >
+              {label}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
       <main className="mx-auto max-w-6xl px-6 py-10">
         <Outlet />
       </main>

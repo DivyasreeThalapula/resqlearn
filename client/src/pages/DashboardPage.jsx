@@ -1,10 +1,11 @@
+import { Link } from 'react-router-dom'
 import { ROLE_LABELS, ROLES } from '../constants/roles'
 import { useAuth } from '../features/auth/useAuth'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { InstitutionAdminDashboard } from './InstitutionAdminDashboard'
 import { SuperAdminDashboard } from './SuperAdminDashboard'
 
-// Placeholder for teachers and students until learning features arrive.
+// Home for teachers, students and public learners.
 function LearnerHome() {
   useDocumentTitle('Dashboard')
   const { user } = useAuth()
@@ -16,9 +17,15 @@ function LearnerHome() {
       <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Welcome, {firstName}!</h1>
       <p className="mt-3 max-w-2xl text-slate-600">
         You're signed in as a{' '}
-        <span className="font-semibold text-slate-900">{ROLE_LABELS[user.role] ?? user.role}</span>. Your
-        learning modules, quizzes and emergency simulations will appear here soon.
+        <span className="font-semibold text-slate-900">{ROLE_LABELS[user.role] ?? user.role}</span>. Learn what to do
+        before, during and after disasters, one short lesson at a time.
       </p>
+      <Link
+        to="/learn"
+        className="mt-6 inline-flex items-center justify-center rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
+      >
+        Browse learning modules
+      </Link>
     </section>
   )
 }
