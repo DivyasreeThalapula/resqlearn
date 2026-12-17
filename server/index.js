@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
+import connectDB from "./config/db.js";
 
 dotenv.config();
 
@@ -41,6 +42,12 @@ app.get("/api/health", (req, res) => {
 });
 
 // Start server
-app.listen(PORT, () => {
-  console.log(`ResQLearn API running at http://localhost:${PORT}`);
-});
+const startServer = async () => {
+  await connectDB();
+
+  app.listen(PORT, () => {
+    console.log(`ResQLearn API running at http://localhost:${PORT}`);
+  });
+};
+
+startServer();
