@@ -1,16 +1,17 @@
 {
   "name": "server",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "description": "ResQLearn REST API (Express + MongoDB)",
+  "type": "module",
+  "main": "src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "nodemon index.js",
-    "start": "node index.js"
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "dependencies": {
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
@@ -22,8 +23,7 @@
     "mongoose": "^9.13.6",
     "zod": "^4.6.7"
   },
-  "devDependencies": {
-    "nodemon": "^3.1.14"
-  },
-  "type": "module"
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
 }
