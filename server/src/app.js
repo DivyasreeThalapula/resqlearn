@@ -1,16 +1,21 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
-import { rateLimit } from "express-rate-limit";
+import cookieParser from "cookie-parser";
 import config from "./config/env.js";
+import { createApiLimiter } from "./middleware/rateLimiters.js";
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
+import createAuthRouter from "./modules/auth/auth.routes.js";
 
 /**
  * Builds the Express application without starting a server or touching the
  * database, so it can be reused by server.js and by automated tests.
+ *
+ * `options.rateLimits` lets tests use different limits; production code
+ * should rely on the defaults.
  */
-const createApp = () => {
+const createApp = ({ rateLimits = {} } = {}) => {
   const app = express();
 
   // Needed behind a hosting proxy so rate limiting sees real client IPs.
@@ -19,22 +24,14 @@ const createApp = () => {
   // Security headers
   app.use(helmet());
 
-  // Only our frontend may call the API from a browser. `credentials` lets the
-  // browser send the HTTP-only auth cookie that will be added in Phase 1.
+  // Only our frontend may call the API from a browser, and `credentials`
+  // allows the browser to send the HTTP-only auth cookie.
   app.use(cors({ origin: config.clientUrl, credentials: true }));
 
   app.use(express.json({ limit: "1mb" }));
+  app.use(cookieParser());
 
-  app.use(
-    "/api",
-    rateLimit({
-      windowMs: 15 * 60 * 1000,
-      limit: 100,
-      standardHeaders: "draft-8",
-      legacyHeaders: false,
-      message: { success: false, message: "Too many requests, please try again later" },
-    })
-  );
+  app.use("/api", createApiLimiter(rateLimits.api));
 
   app.get("/api/health", (req, res) => {
     res.status(200).json({
@@ -44,7 +41,10 @@ const createApp = () => {
     });
   });
 
-  // Feature routers (auth, users, ...) will be mounted here in later phases.
+  app.use(
+    "/api/auth",
+    createAuthRouter({ loginLimit: rateLimits.login, registerLimit: rateLimits.register })
+  );
 
   app.use(notFound);
   app.use(errorHandler);

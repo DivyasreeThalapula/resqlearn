@@ -6,18 +6,26 @@ import { z } from "zod";
 // Load server/.env (if present) regardless of the directory the process was
 // started from. In production, variables usually come from the host instead,
 // and dotenv never overrides variables that are already set.
-const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-dotenv.config({ path: path.join(serverRoot, ".env"), quiet: true });
+// Automated tests set their own variables and never read the real .env file.
+if (process.env.NODE_ENV !== "test") {
+  const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  dotenv.config({ path: path.join(serverRoot, ".env"), quiet: true });
+}
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  PORT: z.coerce.number().int().min(1).max(65535).default(5000),
+  PORT: z.coerce.number().int().min(1).max(65535).default(5001),
   CLIENT_URL: z.url().default("http://localhost:5173"),
   MONGODB_URI: z
     .string()
     .trim()
     .regex(/^mongodb(\+srv)?:\/\//, "must start with mongodb:// or mongodb+srv://"),
   JWT_SECRET: z.string().min(32, "must be at least 32 characters long"),
+  // How long a login session lasts before the user must log in again.
+  JWT_EXPIRES_IN_HOURS: z.coerce.number().int().min(1).max(720).default(24),
+  // "lax" suits a frontend and API on the same site (the default setup).
+  // Use "none" only if they are deployed on different sites; it forces Secure cookies.
+  COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
   // Number of reverse proxies in front of the app (0 locally, usually 1 when hosted).
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
 });
@@ -35,15 +43,29 @@ if (!parsed.success) {
 }
 
 const env = parsed.data;
+const isProduction = env.NODE_ENV === "production";
+
+/**
+ * Secure (HTTPS-only) is required in production, and always with
+ * SameSite=None, which browsers reject without it. Exported for tests.
+ */
+export const isCookieSecure = ({ isProduction: production, sameSite }) =>
+  production || sameSite === "none";
 
 const config = Object.freeze({
   nodeEnv: env.NODE_ENV,
-  isProduction: env.NODE_ENV === "production",
+  isProduction,
+  isTest: env.NODE_ENV === "test",
   port: env.PORT,
   clientUrl: env.CLIENT_URL,
   mongoUri: env.MONGODB_URI,
   jwtSecret: env.JWT_SECRET,
   trustProxy: env.TRUST_PROXY,
+  auth: Object.freeze({
+    tokenTtlSeconds: env.JWT_EXPIRES_IN_HOURS * 60 * 60,
+    cookieSameSite: env.COOKIE_SAME_SITE,
+    cookieSecure: isCookieSecure({ isProduction, sameSite: env.COOKIE_SAME_SITE }),
+  }),
 });
 
 export default config;

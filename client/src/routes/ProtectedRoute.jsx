@@ -1,0 +1,27 @@
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { FullPageLoader } from '../components/ui/FullPageLoader'
+import { SessionErrorScreen } from '../features/auth/components/SessionErrorScreen'
+import { useAuth } from '../features/auth/useAuth'
+
+/**
+ * Only renders its child routes for logged-in users. Pass `roles` to restrict
+ * further, e.g. <ProtectedRoute roles={[ROLES.TEACHER]} />.
+ * This only controls what is shown: the API enforces every permission itself.
+ */
+export function ProtectedRoute({ roles }) {
+  const { status, user, retrySession } = useAuth()
+  const location = useLocation()
+
+  if (status === 'loading') return <FullPageLoader label="Checking your session…" />
+  if (status === 'error') return <SessionErrorScreen onRetry={retrySession} />
+
+  if (status === 'unauthenticated') {
+    // Remember where the user was going (including ?query and #hash) to return there after login.
+    const from = `${location.pathname}${location.search}${location.hash}`
+    return <Navigate to="/login" replace state={{ from }} />
+  }
+
+  if (roles && !roles.includes(user.role)) return <Navigate to="/dashboard" replace />
+
+  return <Outlet />
+}

@@ -21,7 +21,11 @@ const errorHandler = (err, req, res, next) => {
   } else if (err instanceof ZodError) {
     statusCode = 400;
     message = "Validation failed";
-    details = err.issues.map((issue) => ({ field: issue.path.join("."), message: issue.message }));
+    details = err.issues.map((issue) => ({
+      // Unknown-field errors have no path; name the offending keys instead.
+      field: issue.path.join(".") || issue.keys?.join(", ") || null,
+      message: issue.message,
+    }));
   } else if (err instanceof mongoose.Error.ValidationError) {
     statusCode = 400;
     message = "Validation failed";

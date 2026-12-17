@@ -1,19 +1,29 @@
 @import "tailwindcss";
 
-/* Design tokens: use as Tailwind classes, e.g. bg-brand-600, text-alert-500 */
+/* ResQLearn design tokens: use as Tailwind classes, e.g. bg-brand-600, text-alert-600 */
 @theme {
   --color-brand-50: #eff6ff;
   --color-brand-100: #dbeafe;
+  --color-brand-200: #bfdbfe;
+  --color-brand-500: #3b82f6;
   --color-brand-600: #1d4ed8;
   --color-brand-700: #1e40af;
+  --color-brand-800: #1e3a8a;
   --color-brand-900: #172554;
 
+  --color-alert-50: #fff7ed;
+  --color-alert-100: #ffedd5;
   --color-alert-500: #ea580c;
   --color-alert-600: #c2410c;
+  --color-alert-700: #9a3412;
 }
 
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900;
   }
 }

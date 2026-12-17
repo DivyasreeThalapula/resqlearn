@@ -1,53 +1,59 @@
 # ResQLearn
 
+**Learn. Prepare. Respond.**
+
 ResQLearn is a disaster preparedness and response education platform for schools and colleges. Students learn about disasters, practise emergency decision-making through interactive simulations, and institutions track and improve their preparedness.
 
-> **Status:** Phase 0 (foundations) is complete. Application features are not built yet; see the [roadmap](#roadmap).
+> **Status:** Phase 1 (authentication & authorization) is complete. Learning content, quizzes and simulations are not built yet; see the [roadmap](#roadmap).
 
 ## Tech stack
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | React 19, Vite 8, Tailwind CSS v4, React Router |
+| Frontend | React 19, Vite 8, Tailwind CSS v4, React Router, Axios |
 | Backend | Node.js, Express 5 |
 | Database | MongoDB Atlas with Mongoose |
 | Validation | Zod |
-| Auth (planned) | JWT in HTTP-only cookies, passwords hashed with bcrypt |
+| Auth | JWT in an HTTP-only cookie, passwords hashed with bcrypt |
 | Security | helmet, CORS allow-list, rate limiting, JSON body size limit |
+| Tests | Node.js built-in test runner, mongodb-memory-server |
 
 ## Project structure
 
 ```
 ResQLearn/
-├── client/                    # React + Vite frontend
-│   ├── public/
+├── client/                         # React + Vite frontend
+│   └── src/
+│       ├── main.jsx                # mounts AuthProvider + router
+│       ├── app/router.jsx          # all routes
+│       ├── layouts/                # AuthLayout (login/register), AppLayout (signed-in)
+│       ├── pages/                  # Login, Register, Dashboard (placeholder), NotFound
+│       ├── routes/                 # ProtectedRoute, PublicOnlyRoute
+│       ├── features/auth/          # auth API calls, AuthProvider, useAuth, forms, validation
+│       ├── components/ui/          # Button, TextField, Alert, Logo, Spinner, FullPageLoader
+│       ├── services/apiClient.js   # the one Axios instance (cookies + error handling)
+│       ├── constants/ hooks/
+│       └── index.css               # Tailwind import + brand colour tokens
+├── server/                         # Express API
 │   ├── src/
-│   │   ├── App.jsx            # placeholder page (replaced by router later)
-│   │   ├── main.jsx
-│   │   └── index.css          # Tailwind import + design tokens
-│   └── vite.config.js         # React + Tailwind plugins, /api dev proxy
-├── server/                    # Express API
-│   ├── src/
-│   │   ├── server.js          # entry: validate env → connect DB → listen → graceful shutdown
-│   │   ├── app.js             # Express app: middleware, routes, error handling
-│   │   ├── config/
-│   │   │   ├── env.js         # loads + validates environment variables (Zod)
-│   │   │   └── db.js          # MongoDB connect / disconnect
-│   │   ├── middleware/
-│   │   │   ├── notFound.js    # 404 for unknown routes
-│   │   │   └── errorHandler.js# converts every error into a JSON response
-│   │   ├── modules/           # one folder per feature (filled in later phases)
-│   │   │   ├── auth/ users/ institutions/ learning/
-│   │   │   └── quizzes/ simulations/ progress/
-│   │   └── utils/
-│   │       └── ApiError.js    # error class carrying an HTTP status code
-│   └── .env.example           # template for server/.env
-├── .nvmrc                     # Node version for nvm users
-└── package.json               # root scripts (runs client + server together)
+│   │   ├── server.js               # entry: validate env → connect DB → listen → graceful shutdown
+│   │   ├── app.js                  # Express app: middleware, routes, error handling
+│   │   ├── config/                 # env.js (Zod-validated settings), db.js
+│   │   ├── middleware/             # authenticate, authorize, requireInstitution, validate,
+│   │   │                           # rateLimiters, notFound, errorHandler
+│   │   ├── modules/
+│   │   │   ├── auth/               # routes → controller → service, schemas, tokens, cookies
+│   │   │   ├── users/              # User model, roles, serializer, service
+│   │   │   └── institutions/ learning/ quizzes/ simulations/ progress/   # later phases
+│   │   └── utils/                  # ApiError, password hashing, institutionScope
+│   └── tests/
+│       ├── unit/                   # no database needed
+│       └── integration/            # real API + in-memory MongoDB
+├── .nvmrc
+└── package.json                    # root scripts
 ```
 
-Each backend feature module will follow the same layout:
-`*.routes.js` → `*.controller.js` → `*.service.js` → `*.model.js`, with request validation in `*.schemas.js`.
+Each backend feature module follows the same layout: `*.routes.js` → `*.controller.js` → `*.service.js` → `*.model.js`, with request validation in `*.schemas.js`.
 
 ## Prerequisites
 
@@ -64,26 +70,127 @@ npm run install:all
 # 2. Create the server environment file and fill in the values
 cp server/.env.example server/.env
 
-# 3. Start the API (port 5000) and the frontend (port 5173) together
+# 3. Start the API (port 5001) and the frontend (port 5173) together
 npm run dev
 ```
 
-Open http://localhost:5173. The API health check is available at http://localhost:5173/api/health (through the Vite proxy) or http://localhost:5000/api/health (directly).
+Open http://localhost:5173. In development the frontend calls `/api/...` on its own origin and Vite forwards those requests to the API on port 5001, so the browser treats them as one site.
 
 ## Environment variables (`server/.env`)
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
 | `NODE_ENV` | no | `development` | `development`, `test` or `production` |
-| `PORT` | no | `5000` | API port |
+| `PORT` | no | `5001` | API port (the Vite proxy expects 5001) |
 | `CLIENT_URL` | no | `http://localhost:5173` | Frontend origin allowed by CORS |
 | `MONGODB_URI` | **yes** | – | MongoDB connection string, including the database name (e.g. `/resqlearn`) |
 | `JWT_SECRET` | **yes** | – | At least 32 random characters |
+| `JWT_EXPIRES_IN_HOURS` | no | `24` | Session length (1–720 hours) |
+| `COOKIE_SAME_SITE` | no | `lax` | `lax`, `strict` or `none` (see below) |
 | `TRUST_PROXY` | no | `0` | Number of reverse proxies in front of the API (usually `1` when hosted) |
 
 The server validates these at startup and refuses to start, listing what is wrong (names only, never values), if anything is missing or invalid.
 
-Never commit `server/.env`. It is ignored by git; only `server/.env.example` (no real values) is tracked. Any variable prefixed with `VITE_` in the client becomes public in the browser bundle, so never put secrets there.
+Never commit `server/.env`. It is ignored by git; only `server/.env.example` (no real values) is tracked. Any variable prefixed with `VITE_` in the client becomes public in the browser bundle, so never put secrets there. The client optionally reads `VITE_API_BASE_URL` (defaults to `/api`).
+
+## Authentication
+
+### How it works
+
+1. **Register** (`POST /api/auth/register`) creates a **student** account. The password is hashed with bcrypt (cost 12) before it is stored. Registration does not log the user in; the app sends them to the login page.
+2. **Log in** (`POST /api/auth/login`) checks the password and sets a signed JWT in a cookie named `resq_token`:
+   - `HttpOnly`: JavaScript cannot read it, so an XSS bug cannot steal the session.
+   - `Secure` in production: only sent over HTTPS.
+   - `SameSite=Lax`: not sent with cross-site form posts, which protects against CSRF.
+   - `Path=/api`: only sent to the API.
+   - Expires after `JWT_EXPIRES_IN_HOURS`.
+
+   The token is never included in a response body.
+3. On every protected request, the `authenticate` middleware verifies the token and **loads the user from the database**. The token only contains the user ID, so role changes and deactivations take effect immediately, and the browser can never claim a role.
+4. **Session restore:** when the app loads, it calls `GET /api/auth/me`. A `200` means the user is still signed in; a `401` means they are not.
+5. **Log out** (`POST /api/auth/logout`) clears the cookie using exactly the same options it was set with.
+
+If the frontend and API are ever deployed on **different sites** (e.g. `app.vercel.app` and `api.onrender.com`), set `COOKIE_SAME_SITE=none` (which forces `Secure`) and add CSRF protection. Serving both from one domain, with the API under `/api`, keeps the simpler and safer `lax` setting.
+
+### Endpoints
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| GET | `/api/health` | – | Liveness check |
+| POST | `/api/auth/register` | – | Create a student account |
+| POST | `/api/auth/login` | – | Log in; sets the `resq_token` cookie |
+| POST | `/api/auth/logout` | – | Clear the session cookie |
+| GET | `/api/auth/me` | cookie | Current user |
+
+**Register**
+
+```http
+POST /api/auth/register
+{ "name": "Asha Rao", "email": "asha@example.com", "password": "safePass123" }
+```
+
+```json
+201 { "success": true, "message": "Account created successfully. Please log in.",
+      "user": { "id": "665f…", "name": "Asha Rao", "email": "asha@example.com", "role": "student",
+                "institution": null, "isActive": true, "createdAt": "…", "updatedAt": "…" } }
+```
+
+Password rules: at least 8 characters, with at least one letter (in any script: English, Hindi, Telugu, …) and one number. The maximum is **72 bytes**, because bcrypt ignores everything after that. The limit is measured in UTF-8 bytes, not characters: emoji and many non-English letters use 2–4 bytes each. Longer passwords are rejected at registration, never silently truncated, and a login attempt longer than 72 bytes always fails. Emails are trimmed and lower-cased. Unknown fields such as `role`, `institution` or `isActive` are **rejected** (400).
+
+**Login**
+
+```http
+POST /api/auth/login
+{ "email": "asha@example.com", "password": "safePass123" }
+```
+
+```json
+200 { "success": true, "message": "Logged in successfully", "user": { … } }
+Set-Cookie: resq_token=…; Max-Age=86400; Path=/api; HttpOnly; SameSite=Lax
+```
+
+**Errors** always look like `{ "success": false, "message": "…", "details": [{ "field": "email", "message": "…" }] }`. `details` is only included for validation errors.
+
+| Status | When |
+| --- | --- |
+| 400 | Invalid input (field-level `details`) or malformed JSON |
+| 401 | Wrong email/password (always the same generic message), or no/expired/invalid session |
+| 403 | Account deactivated, role not allowed, or no institution for an institution-only route |
+| 404 | Unknown route, or a record outside your institution |
+| 409 | Email already registered |
+| 429 | Too many requests |
+
+### Roles
+
+| Role | How it is created |
+| --- | --- |
+| `student` | Public registration (the only role the public can get) |
+| `teacher` | By an authorised workflow (later phase) |
+| `institution_admin` | By an authorised workflow (later phase) |
+| `super_admin` | Platform administrator, created manually (no public route) |
+
+Use the middleware on future routes:
+
+```js
+router.get("/reports", authenticate, authorize(ROLES.TEACHER, ROLES.INSTITUTION_ADMIN), handler);
+```
+
+### Institution data isolation
+
+Every institution-owned query must be scoped with the user's **own** institution, taken from `req.user`. Never use an ID taken from the URL, query string or body for this.
+
+```js
+const lesson = await Lesson.findOne(scopeToInstitution(req.user, { _id: req.params.id }));
+if (!lesson) throw ApiError.notFound(); // other institutions' records look like they don't exist
+```
+
+`requireInstitution` blocks users not yet linked to an institution (403). `super_admin` can access all institutions.
+
+### Rate limits
+
+- **All `/api` requests:** 100 per 15 minutes per IP.
+- **Failed logins:** 10 per 15 minutes per **IP + email**. Students in one school usually share an IP address, so this stops guessing one account without locking out the whole class.
+- **Registrations:** 50 per hour per IP.
 
 ## Scripts
 
@@ -93,32 +200,31 @@ Run from the project root:
 | --- | --- |
 | `npm run install:all` | Install dependencies in root, `server/` and `client/` |
 | `npm run dev` | Run API and frontend together (stopping one stops both) |
-| `npm run dev:server` | Run only the API with auto-restart |
+| `npm run dev:server` | Run only the API (restarts on file changes) |
 | `npm run dev:client` | Run only the frontend |
 | `npm run build` | Production build of the frontend into `client/dist` |
 | `npm start` | Start the API without auto-restart |
 | `npm run lint` | Lint the frontend |
+| `npm test` | Run all backend tests |
 
-## API conventions
+## Testing
 
-- All endpoints live under `/api`.
-- Successful responses: `{ "success": true, ... }`
-- Errors: `{ "success": false, "message": "...", "details": [ ... ] }` (`details` only when useful, e.g. validation errors)
-- Unknown routes return `404` JSON; unexpected errors return a generic `500` message. Stack traces are included only outside production.
+```bash
+npm test                                  # everything (from the root)
+npm run test:unit --prefix server         # fast, no database needed
+npm run test:integration --prefix server  # real API + throwaway in-memory MongoDB
+```
 
-| Method | Path | Description |
-| --- | --- | --- |
-| GET | `/api/health` | Liveness check |
+Tests never read `server/.env` and never touch your Atlas database. Integration tests start a temporary MongoDB using `mongodb-memory-server`. On its first run it downloads a MongoDB binary (around 100 MB, from `fastdl.mongodb.org`) and caches it.
 
 ## Roadmap
 
 0. **Foundations** ✅: project structure, env validation, error handling, Tailwind, dev proxy
-1. **Auth API**: user model, register / login / logout / current user, HTTP-only cookie JWT
-2. **Auth UI**: login and register pages, auth context, protected routes, layouts
-3. **Roles & institutions**: Student, Teacher, Institution Admin, Super Admin
-4. **Learning modules**: disaster modules and lessons
-5. **Quizzes**: server-side scoring and feedback
-6. **Simulations**: branching emergency decision scenarios
-7. **Progress & dashboards**
-8. **Institution tools**: drills and preparedness checklists
-9. **Quality & deployment**: tests, logging, production configuration
+1. **Authentication & authorization** ✅: register / login / logout / me, roles, institution isolation helpers
+2. **Roles & institutions**: institution model, provisioning teachers and admins, linking students
+3. **Learning modules**: disaster modules and lessons
+4. **Quizzes**: server-side scoring and feedback
+5. **Simulations**: branching emergency decision scenarios
+6. **Progress & dashboards**
+7. **Institution tools**: drills and preparedness checklists
+8. **Quality & deployment**: frontend tests, logging, production configuration

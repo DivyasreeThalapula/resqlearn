@@ -1,0 +1,80 @@
+import axios from 'axios'
+
+/**
+ * The single HTTP client for the ResQLearn API.
+ * - Relative base URL: in development Vite proxies /api to the Express server.
+ * - withCredentials: lets the browser send the HTTP-only auth cookie.
+ */
+export const apiClient = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  withCredentials: true,
+  timeout: 15000,
+  headers: { 'Content-Type': 'application/json' },
+})
+
+/** A consistent error shape for every failed API call. */
+export class ApiRequestError extends Error {
+  constructor(message, { status = 0, details = [] } = {}) {
+    super(message)
+    this.name = 'ApiRequestError'
+    this.status = status
+    this.details = details
+  }
+
+  /** Server validation errors as { fieldName: message }, first message per field. */
+  get fieldErrors() {
+    const errors = {}
+    for (const { field, message } of this.details) {
+      if (field && !errors[field]) errors[field] = message
+    }
+    return errors
+  }
+}
+
+let onUnauthorized = null
+
+/**
+ * Registers what to do when a request comes back 401 (session missing or
+ * expired). The auth provider uses this to sign the user out locally.
+ * Returns a function that unregisters the handler.
+ */
+export const setUnauthorizedHandler = (handler) => {
+  onUnauthorized = handler
+  return () => {
+    if (onUnauthorized === handler) onUnauthorized = null
+  }
+}
+
+const UNREACHABLE_MESSAGE = "Can't reach the server. Check your connection and try again."
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (!error.response) {
+      const message =
+        error.code === 'ECONNABORTED'
+          ? 'The server took too long to respond. Please try again.'
+          : UNREACHABLE_MESSAGE
+      return Promise.reject(new ApiRequestError(message))
+    }
+
+    const { status, data } = error.response
+
+    // 502/503/504 without our JSON body come from a proxy or gateway, which
+    // means the API itself is down or unreachable.
+    if (status >= 502 && status <= 504 && !data?.message) {
+      return Promise.reject(new ApiRequestError(UNREACHABLE_MESSAGE, { status }))
+    }
+    // Requests that expect a 401 as a normal answer (e.g. "who am I?") opt out.
+    if (status === 401 && !error.config?.skipUnauthorizedHandler) {
+      onUnauthorized?.()
+    }
+
+    return Promise.reject(
+      new ApiRequestError(data?.message || 'Something went wrong. Please try again.', {
+        status,
+        details: Array.isArray(data?.details) ? data.details : [],
+      }),
+    )
+  },
+)
