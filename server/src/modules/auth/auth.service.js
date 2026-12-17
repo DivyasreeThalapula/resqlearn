@@ -1,29 +1,13 @@
 import User from "../users/user.model.js";
 import { PUBLIC_REGISTRATION_ROLE } from "../users/user.roles.js";
+import { createUserAccount } from "../users/user.service.js";
 import ApiError from "../../utils/ApiError.js";
-import { getDummyPasswordHash, hashPassword, verifyPassword } from "../../utils/password.js";
+import { getDummyPasswordHash, verifyPassword } from "../../utils/password.js";
 
-const DUPLICATE_EMAIL_MESSAGE = "An account with this email already exists";
-
-export const registerUser = async ({ name, email, password }) => {
-  if (await User.exists({ email })) {
-    throw ApiError.conflict(DUPLICATE_EMAIL_MESSAGE);
-  }
-
-  try {
-    return await User.create({
-      name,
-      email,
-      password: await hashPassword(password),
-      // Set on the server, never taken from the request.
-      role: PUBLIC_REGISTRATION_ROLE,
-    });
-  } catch (error) {
-    // Two simultaneous sign-ups with the same email: the unique index wins.
-    if (error?.code === 11000) throw ApiError.conflict(DUPLICATE_EMAIL_MESSAGE);
-    throw error;
-  }
-};
+// Public sign-up always creates a student with no institution. The role is
+// set here on the server, never taken from the request.
+export const registerUser = ({ name, email, password }) =>
+  createUserAccount({ name, email, password, role: PUBLIC_REGISTRATION_ROLE });
 
 export const authenticateUser = async ({ email, password }) => {
   const user = await User.findOne({ email }).select("+password");

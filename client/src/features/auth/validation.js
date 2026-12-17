@@ -2,40 +2,50 @@
 // validates everything; these checks are only for convenience.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
-const validateEmail = (email) => {
+export const validateEmail = (email) => {
   if (!email.trim()) return 'Email is required'
   if (!EMAIL_PATTERN.test(email.trim())) return 'Enter a valid email address'
   return null
 }
 
-export const validateLogin = ({ email, password }) => {
-  const errors = {}
-  const emailError = validateEmail(email)
-  if (emailError) errors.email = emailError
-  if (!password) errors.password = 'Password is required'
-  return errors
+export const validateName = (name) => {
+  const trimmedName = name.trim()
+  if (trimmedName.length < 2) return 'Name must be at least 2 characters'
+  if (trimmedName.length > 80) return 'Name must be at most 80 characters'
+  return null
 }
 
-export const validateRegister = ({ name, email, password, confirmPassword }) => {
-  const errors = {}
-  const trimmedName = name.trim()
-  if (trimmedName.length < 2) errors.name = 'Name must be at least 2 characters'
-  else if (trimmedName.length > 80) errors.name = 'Name must be at most 80 characters'
-
-  const emailError = validateEmail(email)
-  if (emailError) errors.email = emailError
-
-  if (password.length < 8) errors.password = 'Password must be at least 8 characters'
+export const validateNewPassword = (password) => {
+  if (password.length < 8) return 'Password must be at least 8 characters'
   // \p{L} = a letter in any script (English, Hindi, Telugu, Tamil, ...), not only A-Z.
-  else if (!/\p{L}/u.test(password)) errors.password = 'Password must contain at least one letter'
-  else if (!/\d/.test(password)) errors.password = 'Password must contain at least one number'
+  if (!/\p{L}/u.test(password)) return 'Password must contain at least one letter'
+  if (!/\d/.test(password)) return 'Password must contain at least one number'
   // bcrypt's limit is 72 BYTES (UTF-8), not characters: emoji and many
   // non-English letters use 2-4 bytes each, so count bytes like the server does.
-  else if (new TextEncoder().encode(password).length > 72)
-    errors.password = 'Password is too long (maximum 72 bytes; emoji and some letters count as 2-4)'
+  if (new TextEncoder().encode(password).length > 72)
+    return 'Password is too long (maximum 72 bytes; emoji and some letters count as 2-4)'
+  return null
+}
 
-  if (!confirmPassword) errors.confirmPassword = 'Please confirm your password'
-  else if (confirmPassword !== password) errors.confirmPassword = 'Passwords do not match'
+/** Drops entries without a message, so `{}` means "no errors". */
+export const compactErrors = (errors) =>
+  Object.fromEntries(Object.entries(errors).filter(([, message]) => message))
 
-  return errors
+export const validateLogin = ({ email, password }) =>
+  compactErrors({
+    email: validateEmail(email),
+    password: password ? null : 'Password is required',
+  })
+
+export const validateRegister = ({ name, email, password, confirmPassword }) => {
+  let confirmError = null
+  if (!confirmPassword) confirmError = 'Please confirm your password'
+  else if (confirmPassword !== password) confirmError = 'Passwords do not match'
+
+  return compactErrors({
+    name: validateName(name),
+    email: validateEmail(email),
+    password: validateNewPassword(password),
+    confirmPassword: confirmError,
+  })
 }

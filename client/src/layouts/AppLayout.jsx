@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Link, Outlet } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
 import { Logo } from '../components/ui/Logo'
 import { ROLE_LABELS } from '../constants/roles'
@@ -19,7 +19,9 @@ export function AppLayout() {
     <div className="min-h-svh">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
-          <Logo />
+          <Link to="/dashboard" aria-label="ResQLearn home">
+            <Logo />
+          </Link>
           <div className="flex items-center gap-4">
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold text-slate-900">{user.name}</p>

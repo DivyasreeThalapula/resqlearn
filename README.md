@@ -4,7 +4,7 @@
 
 ResQLearn is a disaster preparedness and response education platform for schools and colleges. Students learn about disasters, practise emergency decision-making through interactive simulations, and institutions track and improve their preparedness.
 
-> **Status:** Phase 1 (authentication & authorization) is complete. Learning content, quizzes and simulations are not built yet; see the [roadmap](#roadmap).
+> **Status:** Phase 2 (institution & user management) is complete. Learning content, quizzes and simulations are not built yet; see the [roadmap](#roadmap).
 
 ## Tech stack
 
@@ -27,25 +27,30 @@ ResQLearn/
 │       ├── main.jsx                # mounts AuthProvider + router
 │       ├── app/router.jsx          # all routes
 │       ├── layouts/                # AuthLayout (login/register), AppLayout (signed-in)
-│       ├── pages/                  # Login, Register, Dashboard (placeholder), NotFound
+│       ├── pages/                  # Login, Register, Dashboard (per role), institution pages, NotFound
 │       ├── routes/                 # ProtectedRoute, PublicOnlyRoute
 │       ├── features/auth/          # auth API calls, AuthProvider, useAuth, forms, validation
-│       ├── components/ui/          # Button, TextField, Alert, Logo, Spinner, FullPageLoader
+│       ├── features/institutions/  # institution + people management: API calls, forms, lists
+│       ├── components/ui/          # Button, TextField, Select, Modal, ConfirmDialog, Pagination, ...
+│       ├── hooks/                  # useApiData (cancellable loading), useDebouncedValue, ...
 │       ├── services/apiClient.js   # the one Axios instance (cookies + error handling)
-│       ├── constants/ hooks/
+│       ├── constants/
 │       └── index.css               # Tailwind import + brand colour tokens
 ├── server/                         # Express API
 │   ├── src/
 │   │   ├── server.js               # entry: validate env → connect DB → listen → graceful shutdown
 │   │   ├── app.js                  # Express app: middleware, routes, error handling
 │   │   ├── config/                 # env.js (Zod-validated settings), db.js
-│   │   ├── middleware/             # authenticate, authorize, requireInstitution, validate,
+│   │   ├── middleware/             # authenticate, authorize, requireInstitution, validate (body/params/query),
 │   │   │                           # rateLimiters, notFound, errorHandler
 │   │   ├── modules/
 │   │   │   ├── auth/               # routes → controller → service, schemas, tokens, cookies
-│   │   │   ├── users/              # User model, roles, serializer, service
-│   │   │   └── institutions/ learning/ quizzes/ simulations/ progress/   # later phases
-│   │   └── utils/                  # ApiError, password hashing, institutionScope
+│   │   │   ├── users/              # User model, roles, schemas, service, GET /api/users
+│   │   │   ├── institutions/       # Institution model, schemas, service, access middleware,
+│   │   │   │                       # routes for institutions and their admins/teachers/students
+│   │   │   └── learning/ quizzes/ simulations/ progress/   # later phases
+│   │   └── utils/                  # ApiError, password, institutionScope, pagination, queryParams, transaction
+│   ├── scripts/createSuperAdmin.js # creates the first super admin (no API for this)
 │   └── tests/
 │       ├── unit/                   # no database needed
 │       └── integration/            # real API + in-memory MongoDB
@@ -70,7 +75,10 @@ npm run install:all
 # 2. Create the server environment file and fill in the values
 cp server/.env.example server/.env
 
-# 3. Start the API (port 5001) and the frontend (port 5173) together
+# 3. Create your first super admin (asks for name, email and a hidden password)
+npm run create-super-admin --prefix server
+
+# 4. Start the API (port 5001) and the frontend (port 5173) together
 npm run dev
 ```
 
@@ -164,10 +172,10 @@ Set-Cookie: resq_token=…; Max-Age=86400; Path=/api; HttpOnly; SameSite=Lax
 
 | Role | How it is created |
 | --- | --- |
-| `student` | Public registration (the only role the public can get) |
-| `teacher` | By an authorised workflow (later phase) |
-| `institution_admin` | By an authorised workflow (later phase) |
-| `super_admin` | Platform administrator, created manually (no public route) |
+| `student` | Public registration (no institution), or added to an institution by its admin or a super admin |
+| `teacher` | Added to an institution by its admin or a super admin |
+| `institution_admin` | Provisioned by a super admin, with a new institution or later |
+| `super_admin` | Platform administrator, created with `npm run create-super-admin --prefix server` (no API route) |
 
 Use the middleware on future routes:
 
@@ -177,14 +185,84 @@ router.get("/reports", authenticate, authorize(ROLES.TEACHER, ROLES.INSTITUTION_
 
 ### Institution data isolation
 
-Every institution-owned query must be scoped with the user's **own** institution, taken from `req.user`. Never use an ID taken from the URL, query string or body for this.
+Every institution-owned query must be scoped with the user's **own** institution, taken from `req.user`. Never use an ID taken from the URL, query string or body for this. (Routes under `/api/institutions/:id` compare the URL's ID with the user's own institution first, in `loadAccessibleInstitution`.)
 
 ```js
 const lesson = await Lesson.findOne(scopeToInstitution(req.user, { _id: req.params.id }));
 if (!lesson) throw ApiError.notFound(); // other institutions' records look like they don't exist
 ```
 
-`requireInstitution` blocks users not yet linked to an institution (403). `super_admin` can access all institutions.
+`requireInstitution` blocks users who are not linked to an institution, or whose institution has been deactivated (403). `super_admin` can access all institutions.
+
+## Institution & user management
+
+### Permissions
+
+| Action | Super admin | Institution admin | Teacher / Student |
+| --- | --- | --- | --- |
+| Create institutions, list all institutions, platform statistics | ✅ | – | – |
+| View an institution and its statistics | ✅ any | ✅ own only | – |
+| Edit name, code, type | ✅ | – | – |
+| Edit contact details and address | ✅ | ✅ own only | – |
+| Activate / deactivate an institution | ✅ | – | – |
+| Add, list, edit, (de)activate institution admins | ✅ | – | – |
+| Add, list, edit, (de)activate teachers and students | ✅ any | ✅ own only | – |
+| List users across institutions (`GET /api/users`) | ✅ | – | – |
+
+All of this is enforced by the API. The frontend only hides what a role can't use.
+
+### Endpoints
+
+| Method | Path | Who | Description |
+| --- | --- | --- | --- |
+| GET | `/api/institutions/stats` | super admin | Totals: institutions and users (by role and status) |
+| GET | `/api/institutions` | super admin | List: `?page&limit&search&type=school\|college&status=active\|inactive\|all` |
+| POST | `/api/institutions` | super admin | Create; optional `admin: { name, email, password }` creates its first admin in the same transaction |
+| GET | `/api/institutions/:id` | super admin, own admin | Details |
+| PATCH | `/api/institutions/:id` | super admin, own admin | Update (institution admins: contact details and address only) |
+| PATCH | `/api/institutions/:id/status` | super admin | `{ "isActive": false }` to deactivate, `true` to reactivate |
+| GET | `/api/institutions/:id/stats` | super admin, own admin | Admins, teachers and students: total, active, inactive |
+| GET / POST | `/api/institutions/:id/admins` | super admin | List / add institution admins |
+| PATCH | `/api/institutions/:id/admins/:userId` | super admin | Update `{ name, email, isActive }` |
+| GET / POST | `/api/institutions/:id/teachers` | super admin, own admin | List (`?page&limit&search&status`) / add teachers |
+| PATCH | `/api/institutions/:id/teachers/:userId` | super admin, own admin | Update `{ name, email, isActive }` |
+| GET / POST | `/api/institutions/:id/students` | super admin, own admin | List / add students |
+| PATCH | `/api/institutions/:id/students/:userId` | super admin, own admin | Update `{ name, email, isActive }` |
+| GET | `/api/users` | super admin | All users: `?page&limit&search&status&role&institution` |
+
+Lists return `{ success, institutions | users, pagination: { page, limit, total, totalPages } }`. Single records return `{ success, institution }` or `{ success, user }`.
+
+**Create an institution with its first administrator**
+
+```http
+POST /api/institutions
+{
+  "name": "Government High School", "code": "ghs-hyd-01", "institutionType": "school",
+  "email": "office@ghs.edu.in", "phone": "+91 40 2345 6789", "website": "https://ghs.edu.in",
+  "address": { "city": "Hyderabad", "state": "Telangana", "country": "India" },
+  "admin": { "name": "Ravi Kumar", "email": "ravi@ghs.edu.in", "password": "TempPass123" }
+}
+```
+
+```json
+201 { "success": true, "message": "Institution and administrator created",
+      "institution": { "id": "…", "name": "Government High School", "code": "GHS-HYD-01", "isActive": true, … },
+      "admin": { "id": "…", "role": "institution_admin", "institution": "<institution id>", … } }
+```
+
+**Adding people:** `POST /api/institutions/:id/teachers` (or `/students`, `/admins`) takes `{ name, email, password }`.
+
+### Rules and safeguards
+
+- **Server-assigned roles and institutions.** The role comes from the URL (`/teachers` creates teachers), and the institution comes from the checked URL ID, never from the request body. `role`, `institution`, `isActive` and other unknown fields are rejected (400).
+- **Isolation.** An institution admin who changes the ID in a URL gets **404**, so other institutions are neither readable nor revealed. Changing a `userId` to someone from another institution, or with another role, also gives 404. Super admin accounts can never be changed through these routes.
+- **Protected institution fields.** If an institution admin sends `name`, `code`, `institutionType`, `isActive` or `createdBy`, the request is refused with **403**.
+- **Deactivated institution.** Its admins, teachers and students get **403** on every institution route. Nobody, including super admins, can add people to it until it is reactivated (**409**). Super admins can still view, edit and reactivate it. Users can still log in, but they can't reach institution features.
+- **Deactivated user.** Their session stops working immediately (**401**), because every request re-checks the account.
+- **Codes and emails.** Institution codes are stored in upper case and must be unique (**409**). Emails must be unique across the whole platform (**409**).
+- **Atomic provisioning.** An institution and its first admin are saved in one MongoDB transaction: both or neither. MongoDB Atlas supports transactions. On a standalone local MongoDB without transactions, the server falls back to deleting the new institution if the admin can't be created.
+- **Temporary passwords.** Admins set a temporary password and share it with the person. There is no email invitation, forced password change or password reset yet.
+- **Search.** Search text is matched literally and case-insensitively; special characters can't form patterns.
 
 ### Rate limits
 
@@ -215,13 +293,13 @@ npm run test:unit --prefix server         # fast, no database needed
 npm run test:integration --prefix server  # real API + throwaway in-memory MongoDB
 ```
 
-Tests never read `server/.env` and never touch your Atlas database. Integration tests start a temporary MongoDB using `mongodb-memory-server`. On its first run it downloads a MongoDB binary (around 100 MB, from `fastdl.mongodb.org`) and caches it.
+Tests never read `server/.env` and never touch your Atlas database. Integration tests start a temporary MongoDB using `mongodb-memory-server`. On its first run it downloads a MongoDB binary (around 100 MB, from `fastdl.mongodb.org`) and caches it. Institution tests use a one-node **replica set**, so transactions are tested the same way they run on Atlas. One test file deliberately uses a standalone server to test the no-transaction fallback.
 
 ## Roadmap
 
 0. **Foundations** ✅: project structure, env validation, error handling, Tailwind, dev proxy
 1. **Authentication & authorization** ✅: register / login / logout / me, roles, institution isolation helpers
-2. **Roles & institutions**: institution model, provisioning teachers and admins, linking students
+2. **Institution & user management** ✅: institutions, admin provisioning, teachers and students, dashboards
 3. **Learning modules**: disaster modules and lessons
 4. **Quizzes**: server-side scoring and feedback
 5. **Simulations**: branching emergency decision scenarios

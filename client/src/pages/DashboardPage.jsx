@@ -1,9 +1,11 @@
-import { ROLE_LABELS } from '../constants/roles'
+import { ROLE_LABELS, ROLES } from '../constants/roles'
 import { useAuth } from '../features/auth/useAuth'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { InstitutionAdminDashboard } from './InstitutionAdminDashboard'
+import { SuperAdminDashboard } from './SuperAdminDashboard'
 
-// Placeholder until the real dashboard is built in a later phase.
-export function DashboardPage() {
+// Placeholder for teachers and students until learning features arrive.
+function LearnerHome() {
   useDocumentTitle('Dashboard')
   const { user } = useAuth()
   const firstName = user.name.split(' ')[0]
@@ -19,4 +21,12 @@ export function DashboardPage() {
       </p>
     </section>
   )
+}
+
+/** Each role gets its own home screen. */
+export function DashboardPage() {
+  const { user } = useAuth()
+  if (user.role === ROLES.SUPER_ADMIN) return <SuperAdminDashboard />
+  if (user.role === ROLES.INSTITUTION_ADMIN) return <InstitutionAdminDashboard />
+  return <LearnerHome />
 }

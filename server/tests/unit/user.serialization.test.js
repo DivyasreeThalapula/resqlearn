@@ -32,9 +32,9 @@ describe("user serialisation never exposes the password hash", () => {
     assert.equal(user.institution, null);
   });
 
-  it("rejects roles outside the allowed list at the model level too", () => {
-    const error = makeUser({ role: "admin" }).validateSync();
-    assert.ok(error?.errors.role);
+  it("rejects roles outside the allowed list at the model level too", async () => {
+    // validate() replaces the deprecated validateSync(); it needs no database.
+    await assert.rejects(makeUser({ role: "admin" }).validate(), (error) => Boolean(error.errors?.role));
   });
 
   it("serialises the institution as an ID string, populated or not", () => {

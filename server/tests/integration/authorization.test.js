@@ -8,6 +8,7 @@ import authenticate from "../../src/middleware/authenticate.js";
 import authorize from "../../src/middleware/authorize.js";
 import requireInstitution from "../../src/middleware/requireInstitution.js";
 import errorHandler from "../../src/middleware/errorHandler.js";
+import Institution from "../../src/modules/institutions/institution.model.js";
 import User from "../../src/modules/users/user.model.js";
 import { ROLES } from "../../src/modules/users/user.roles.js";
 import { signAccessToken } from "../../src/modules/auth/auth.tokens.js";
@@ -77,7 +78,15 @@ after(async () => {
   await api?.close();
   await stopTestDb();
 });
-beforeEach(clearTestDb);
+beforeEach(async () => {
+  await clearTestDb();
+  // Since Phase 2, institution-only routes check that the institution exists and is active.
+  const createdBy = new mongoose.Types.ObjectId();
+  await Institution.create([
+    { _id: INSTITUTION_A, name: "School A", code: "SCH-A", institutionType: "school", createdBy },
+    { _id: INSTITUTION_B, name: "School B", code: "SCH-B", institutionType: "school", createdBy },
+  ]);
+});
 
 describe("role-based authorization", () => {
   it("returns 401 to anonymous visitors", async () => {
@@ -139,6 +148,21 @@ describe("institution data isolation", () => {
     const { cookie } = await createUser(ROLES.SUPER_ADMIN);
     assert.deepEqual((await get("/resources", cookie)).body.titles, ["A drill plan", "B drill plan"]);
     assert.equal((await get(`/resources/${resourceB._id}`, cookie)).status, 200);
+  });
+
+  it("blocks every user of a deactivated institution (403), but not super admins", async () => {
+    const { cookie } = await createUser(ROLES.TEACHER, INSTITUTION_A);
+    await Institution.updateOne({ _id: INSTITUTION_A }, { isActive: false });
+    const res = await get(`/resources/${resourceA._id}`, cookie);
+    assert.equal(res.status, 403);
+    assert.match(res.body.message, /deactivated/);
+    const superAdmin = await createUser(ROLES.SUPER_ADMIN);
+    assert.equal((await get(`/resources/${resourceA._id}`, superAdmin.cookie)).status, 200);
+  });
+
+  it("blocks users whose institution no longer exists (403)", async () => {
+    const { cookie } = await createUser(ROLES.TEACHER, new mongoose.Types.ObjectId());
+    assert.equal((await get("/resources", cookie)).status, 403);
   });
 
   it("blocks users who are not linked to any institution (403)", async () => {

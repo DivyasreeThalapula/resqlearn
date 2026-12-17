@@ -50,6 +50,9 @@ const UNREACHABLE_MESSAGE = "Can't reach the server. Check your connection and t
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
+    // A request cancelled on purpose (e.g. an outdated search) is not an error to show.
+    if (axios.isCancel(error)) return Promise.reject(error)
+
     if (!error.response) {
       const message =
         error.code === 'ECONNABORTED'

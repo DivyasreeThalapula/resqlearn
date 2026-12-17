@@ -1,7 +1,10 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { ROLES } from '../constants/roles'
 import { AppLayout } from '../layouts/AppLayout'
 import { AuthLayout } from '../layouts/AuthLayout'
+import { CreateInstitutionPage } from '../pages/CreateInstitutionPage'
 import { DashboardPage } from '../pages/DashboardPage'
+import { InstitutionDetailPage } from '../pages/InstitutionDetailPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { RegisterPage } from '../pages/RegisterPage'
@@ -27,7 +30,17 @@ export const router = createBrowserRouter([
     children: [
       {
         element: <AppLayout />,
-        children: [{ path: '/dashboard', element: <DashboardPage /> }],
+        children: [
+          { path: '/dashboard', element: <DashboardPage /> },
+          {
+            // Super admin only. The API enforces this too; this just hides the pages.
+            element: <ProtectedRoute roles={[ROLES.SUPER_ADMIN]} />,
+            children: [
+              { path: '/institutions/new', element: <CreateInstitutionPage /> },
+              { path: '/institutions/:id', element: <InstitutionDetailPage /> },
+            ],
+          },
+        ],
       },
     ],
   },

@@ -94,9 +94,10 @@ describe("institution isolation helpers", () => {
     assert.throws(() => assertInstitutionAccess(teacherA, INSTITUTION_B), { statusCode: 404 });
   });
 
-  it("requireInstitution blocks unlinked users and allows linked users and super admins", async () => {
+  it("requireInstitution blocks unlinked users and lets super admins through (no database needed)", async () => {
     await assert.rejects(async () => run(requireInstitution, { user: unlinkedStudent }), { statusCode: 403 });
-    assert.equal(await run(requireInstitution, { user: teacherA }), undefined);
     assert.equal(await run(requireInstitution, { user: superAdmin }), undefined);
+    // Linked users are checked against the database (institution must exist
+    // and be active): see tests/integration/authorization.test.js.
   });
 });

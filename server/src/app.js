@@ -7,6 +7,8 @@ import { createApiLimiter } from "./middleware/rateLimiters.js";
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
 import createAuthRouter from "./modules/auth/auth.routes.js";
+import createInstitutionRouter from "./modules/institutions/institution.routes.js";
+import createUserRouter from "./modules/users/user.routes.js";
 
 /**
  * Builds the Express application without starting a server or touching the
@@ -45,6 +47,9 @@ const createApp = ({ rateLimits = {} } = {}) => {
     "/api/auth",
     createAuthRouter({ loginLimit: rateLimits.login, registerLimit: rateLimits.register })
   );
+
+  app.use("/api/institutions", createInstitutionRouter());
+  app.use("/api/users", createUserRouter());
 
   app.use(notFound);
   app.use(errorHandler);
