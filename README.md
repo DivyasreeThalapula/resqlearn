@@ -4,7 +4,7 @@
 
 ResQLearn is a disaster preparedness and response education platform for schools and colleges. Students learn about disasters, practise emergency decision-making through interactive simulations, and institutions track and improve their preparedness.
 
-> **Status:** Phase 3 (disaster learning modules) is complete. Quizzes and simulations are not built yet; see the [roadmap](#roadmap).
+> **Status:** Phase 4 (quiz management) is complete. Simulations are not built yet; see the [roadmap](#roadmap).
 
 ## Tech stack
 
@@ -32,6 +32,7 @@ ResQLearn/
 │       ├── features/auth/          # auth API calls, AuthProvider, useAuth, forms, validation
 │       ├── features/institutions/  # institution + people management: API calls, forms, lists
 │       ├── features/learning/      # modules, lessons, progress: API calls, forms, cards, lesson viewer
+│       ├── features/quizzes/       # quizzes: API calls, quiz/question forms, timer, result view
 │       ├── components/ui/          # Button, TextField, Select, Modal, ConfirmDialog, Pagination, ...
 │       ├── hooks/                  # useApiData (cancellable loading), useDebouncedValue, ...
 │       ├── services/apiClient.js   # the one Axios instance (cookies + error handling)
@@ -43,7 +44,7 @@ ResQLearn/
 │   │   ├── app.js                  # Express app: middleware, routes, error handling
 │   │   ├── config/                 # env.js (Zod-validated settings), db.js
 │   │   ├── middleware/             # authenticate, authorize, requireInstitution, validate (body/params/query),
-│   │   │                           # rateLimiters, notFound, errorHandler
+│   │   │                           # rejectProtectedFields, rateLimiters, notFound, errorHandler
 │   │   ├── modules/
 │   │   │   ├── auth/               # routes → controller → service, schemas, tokens, cookies
 │   │   │   ├── users/              # User model, roles, schemas, service, GET /api/users
@@ -51,7 +52,8 @@ ResQLearn/
 │   │   │   │                       # routes for institutions and their admins/teachers/students
 │   │   │   ├── learning/           # LearningModule + Lesson models, access rules, services, routes
 │   │   │   ├── progress/           # LearningProgress model, calculation, routes
-│   │   │   └── quizzes/ simulations/   # later phases
+│   │   │   ├── quizzes/            # Quiz, QuizQuestion, QuizAttempt models, grading, services, routes
+│   │   │   └── simulations/        # later phase
 │   │   └── utils/                  # ApiError, password, institutionScope, pagination, queryParams,
 │   │                               # transaction, mediaUrls (safe image/video links), schemaHelpers
 │   ├── scripts/createSuperAdmin.js # creates the first super admin (no API for this)
@@ -332,7 +334,7 @@ Each lesson belongs to one module and has a title, an optional short description
 | POST | `/api/modules` | super admin, institution admin | Create (as a draft). Super admins send `scope` (and `institution` when `scope` is `institution`) |
 | GET | `/api/modules/:id` | anyone who can see it | Details, with `lessonCount` and `canManage` |
 | PATCH | `/api/modules/:id` | managers | Update title, description, category, difficulty, duration, thumbnail, objectives |
-| DELETE | `/api/modules/:id` | managers | Delete the module, its lessons and all progress in it |
+| DELETE | `/api/modules/:id` | managers | Delete the module, its lessons and all progress in it. Refused (409) while the module has quizzes |
 | PATCH | `/api/modules/:id/status` | managers | `{ "status": "published" }` or `{ "status": "draft" }` |
 | GET | `/api/modules/:id/lessons` | anyone who can see it | Lesson summaries in order |
 | POST | `/api/modules/:id/lessons` | managers | Add a lesson at the end |
@@ -353,6 +355,98 @@ There is one record per user and module, enforced by a unique index. It stores t
 - **Only visible modules.** You can only record progress in modules you can see, and only for lessons that belong to that module. Otherwise the answer is 404.
 - **Percentage.** It's calculated from the module's current lessons and rounded down, so it only reaches 100% when every lesson is done. Completing a lesson twice counts once.
 - **Recalculation.** When lessons are added or removed, everyone's stored progress for that module is recalculated in one database update. Deleting a module deletes its progress.
+
+## Quizzes
+
+Quizzes check what learners have understood. Every quiz belongs to one learning module, and every question is a single-answer multiple-choice question with **exactly four options** and **one correct answer**.
+
+### Models
+
+| Model | Key fields |
+| --- | --- |
+| `Quiz` | `title`, `description`, `learningModule`, `scope`, `institution`, `status` (`draft`/`published`), `timeLimitMinutes` (null = none), `passingScore` (%, default 60), `maxAttempts` (default 3), `totalMarks`, `questionCount`, `createdBy`, `updatedBy`. Titles are unique within a module |
+| `QuizQuestion` | `quiz`, `text`, `options` (4, each with its own ID), `correctOption` (hidden from queries unless explicitly selected), `explanation`, `marks` (whole number ≥ 1), `order` |
+| `QuizAttempt` | `quiz`, `user`, `institution` (the learner's, at start), `attemptNumber`, `status` (`in_progress`, `submitted`, `expired`), a frozen copy of the questions, `answers`, `scoreObtained`, `totalMarks`, `percentage`, `passed`, `startedAt`, `expiresAt`, `submittedAt` |
+
+**Ownership comes from the module.** When a quiz is created, the server copies `scope` and `institution` from its learning module. A quiz can't be global inside an institution module, and it can't point at another institution's module. Learners see a quiz only when both the quiz **and** its module are published and visible to them.
+
+`totalMarks` and `questionCount` are recalculated by the server whenever questions change.
+
+### Permissions
+
+| Action | Super admin | Institution admin | Teacher / Student |
+| --- | --- | --- | --- |
+| View published quizzes | ✅ all | ✅ global + own institution's (plus own drafts) | ✅ global + own institution's |
+| Create quizzes | ✅ in any module | ✅ in own institution's modules only | – |
+| Edit, publish/unpublish, delete; manage questions (with answer keys) | ✅ all | ✅ own institution's only | – |
+| Take quizzes, see own results and history | – | – | ✅ |
+| See results of others | ✅ all | ✅ learners of own institution (on any quiz) | – |
+
+These answers keep other records private:
+- **404:** hidden quizzes and attempts, including other learners' attempts with a guessed ID.
+- **403:** visible but not yours to change.
+- **403:** sending `scope`, `institution`, `status`, `totalMarks`, `questionCount`, `createdBy`, `updatedBy` (or `learningModule` in an edit).
+- Deactivated institutions (403) and accounts (401) follow the existing rules.
+
+### Lifecycle and the "locked once attempted" policy
+
+1. New quizzes start as **drafts**. Publishing needs at least one question.
+2. While nobody has attempted the quiz, managers can add, edit, delete and reorder questions and change the time limit, passing score and attempts.
+3. **Once any attempt exists, questions and scoring settings are locked** (409). Only the title and description can change. To change the questions, create a new quiz.
+4. **Results are never silently invalidated:**
+   - Each attempt also keeps a frozen copy of the questions it was given. Marking and results use that copy.
+   - Quizzes with attempts **can't be deleted** (409); unpublish them instead. Drafts without attempts are deleted with their questions.
+   - A learning module that has quizzes can't be deleted.
+   - Learners can always view their own finished results, even after a quiz is unpublished.
+
+### Taking a quiz
+
+1. **Start:** `POST /api/quizzes/:id/attempts`. If an attempt is already in progress, it is returned instead of starting a new one.
+2. **Answer:** `PUT /api/quiz-attempts/:attemptId/answers` with `{ questionId, optionId }`, or `optionId: null` to clear. Each choice is saved straight away, so a page refresh loses nothing.
+3. **Submit:** `POST /api/quiz-attempts/:attemptId/submit` with no body.
+
+**Attempt rules:**
+- At most `maxAttempts` attempts per learner and quiz; started, submitted and expired attempts all count.
+- Only one attempt can be in progress at a time. Unique database indexes enforce this, and the attempt-number sequence.
+- **Time limits use the server's clock.** The browser's countdown is only a display. After `expiresAt`, saving is refused (409) and the attempt is closed as `expired`. The answers saved before the deadline are marked. This happens on the next request for that attempt, even if the learner just closed the tab.
+- Saving and submitting need the quiz to still be published and visible to the learner.
+
+### Scoring
+
+- A question earns its full marks if the chosen option is the correct one, otherwise 0. There is no negative marking.
+- `percentage` = score ÷ total marks, rounded to 2 decimals.
+- **Pass/fail** is decided with whole numbers: score × 100 ≥ passing score × total marks. Rounding can never turn a fail into a pass.
+- Marks are **always calculated on the server** from the frozen questions and the saved answers. The API never accepts a score, a percentage, a pass flag or correctness from the client.
+
+### Security
+
+- **Answer keys stay private.** Learners never receive correct answers or explanations before submitting. Question lists with answer keys are for managers only, and an attempt in progress is serialised field by field without them.
+- **Every input is checked:** the attempt must belong to the logged-in learner, be in progress and not expired; the question must belong to the attempt; the option must belong to that question.
+- **Atomic writes:**
+  - Saving uses a single conditional update that only matches an open attempt before its deadline.
+  - Submitting uses a single conditional update that only matches an attempt still in progress, with unchanged answers. Two simultaneous submissions mark the attempt **once**, and the second gets 409.
+  - Two simultaneous "start" clicks create one attempt.
+
+### Endpoints
+
+| Method | Path | Who | Description |
+| --- | --- | --- | --- |
+| GET | `/api/quizzes` | anyone logged in | Visible quizzes: `?page&limit&search&module&scope&status`. Learners also get `myAttempts` (used, remaining, best %, attempt in progress) |
+| POST | `/api/quizzes` | super admin, institution admin | `{ learningModule, title, description?, timeLimitMinutes?, passingScore?, maxAttempts? }` (draft) |
+| GET | `/api/quizzes/:id` | anyone who can see it | Details (`canManage`, and `isLocked` for managers) |
+| PATCH | `/api/quizzes/:id` | managers | Title, description; settings only while unlocked |
+| DELETE | `/api/quizzes/:id` | managers | Only without attempts |
+| PATCH | `/api/quizzes/:id/status` | managers | `{ "status": "published" \| "draft" }` |
+| GET / POST | `/api/quizzes/:id/questions` | managers | List with answer keys / add `{ text, options[4], correctOptionIndex, explanation, marks }` |
+| PATCH / DELETE | `/api/quizzes/:id/questions/:questionId` | managers | Edit (new `options` need `correctOptionIndex`) / delete |
+| PUT | `/api/quizzes/:id/questions/order` | managers | `{ "questionIds": [...] }`: every question exactly once |
+| POST | `/api/quizzes/:id/attempts` | students, teachers | Start or continue an attempt |
+| GET | `/api/quizzes/:id/attempts` | students, teachers | Your attempts at this quiz |
+| GET | `/api/quizzes/:id/results` | super admin, institution admin | Attempts you may see, with learner name and email |
+| GET | `/api/quiz-attempts` | students, teachers | Your attempt history: `?page&limit&quiz` |
+| GET | `/api/quiz-attempts/:attemptId` | owner, their institution's admin, super admin | In progress: questions without answers. Finished: full result |
+| PUT | `/api/quiz-attempts/:attemptId/answers` | owner | Save one answer |
+| POST | `/api/quiz-attempts/:attemptId/submit` | owner | Submit and get the result |
 
 ## Scripts
 
@@ -385,7 +479,7 @@ Tests never read `server/.env` and never touch your Atlas database. Integration 
 1. **Authentication & authorization** ✅: register / login / logout / me, roles, institution isolation helpers
 2. **Institution & user management** ✅: institutions, admin provisioning, teachers and students, dashboards
 3. **Learning modules** ✅: global and institution modules, lessons, learner experience, progress tracking
-4. **Quizzes**: server-side scoring and feedback
+4. **Quizzes** ✅: global and institution quizzes, timed attempts, server-side scoring, results and history
 5. **Simulations**: branching emergency decision scenarios
 6. **Progress & dashboards**
 7. **Institution tools**: drills and preparedness checklists

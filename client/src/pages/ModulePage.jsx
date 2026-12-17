@@ -9,6 +9,7 @@ import { CONTENT_TYPES, formatMinutes, labelOf } from '../features/learning/cons
 import { CategoryBadge, DifficultyBadge, ModuleStatusBadge } from '../features/learning/components/LearningBadges'
 import { ModuleThumbnail } from '../features/learning/components/ModuleThumbnail'
 import { ProgressBar } from '../features/learning/components/ProgressBar'
+import { ModuleQuizzes } from '../features/quizzes/components/ModuleQuizzes'
 import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
@@ -133,6 +134,7 @@ export function ModulePage() {
           ))}
         </ol>
       </section>
+      <ModuleQuizzes moduleId={module.id} />
     </div>
   )
 }

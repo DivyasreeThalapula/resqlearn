@@ -8,6 +8,7 @@ import { moduleVisibilityFilter } from "./learning.access.js";
 import { MODULE_STATUSES, SCOPES, titleKey } from "./learning.constants.js";
 import LearningModule from "./learningModule.model.js";
 import Lesson from "./lesson.model.js";
+import Quiz from "../quizzes/quiz.model.js";
 
 const DUPLICATE_TITLE = "A module with this title already exists for the same audience";
 
@@ -101,10 +102,15 @@ export const setModuleStatus = async (module, status, user) => {
 };
 
 /**
- * Deletes the module first, so its lessons immediately become unreachable
- * (every lesson and progress route goes through the module), then cleans up.
+ * Refused while the module has quizzes. Otherwise deletes the module first,
+ * so its lessons immediately become unreachable (every lesson and progress
+ * route goes through the module), then cleans up.
  */
 export const deleteModule = async (module) => {
+  // Quizzes (and their learners' results) are never deleted as a side effect.
+  if (await Quiz.exists({ learningModule: module._id })) {
+    throw ApiError.conflict("This module has quizzes. Delete its quizzes first; quizzes that learners have attempted can't be deleted, so unpublish the module instead.");
+  }
   await LearningModule.deleteOne({ _id: module._id });
   await Promise.all([Lesson.deleteMany({ module: module._id }), deleteModuleProgress(module._id)]);
 };

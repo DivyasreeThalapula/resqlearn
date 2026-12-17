@@ -10,6 +10,7 @@ import createAuthRouter from "./modules/auth/auth.routes.js";
 import createInstitutionRouter from "./modules/institutions/institution.routes.js";
 import createLearningRouter from "./modules/learning/learning.routes.js";
 import createProgressRouter from "./modules/progress/progress.routes.js";
+import { createQuizAttemptRouter, createQuizRouter } from "./modules/quizzes/quiz.routes.js";
 import createUserRouter from "./modules/users/user.routes.js";
 
 /**
@@ -54,6 +55,8 @@ const createApp = ({ rateLimits = {} } = {}) => {
   app.use("/api/users", createUserRouter());
   app.use("/api/modules", createLearningRouter());
   app.use("/api/progress", createProgressRouter());
+  app.use("/api/quizzes", createQuizRouter());
+  app.use("/api/quiz-attempts", createQuizAttemptRouter());
 
   app.use(notFound);
   app.use(errorHandler);

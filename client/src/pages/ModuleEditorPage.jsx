@@ -10,6 +10,7 @@ import { learningApi } from '../features/learning/api/learningApi'
 import { ModuleStatusBadge, ScopeBadge } from '../features/learning/components/LearningBadges'
 import { LessonManager } from '../features/learning/components/LessonManager'
 import { ModuleForm } from '../features/learning/components/ModuleForm'
+import { ModuleQuizzes } from '../features/quizzes/components/ModuleQuizzes'
 import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
@@ -141,6 +142,20 @@ function EditModule({ moduleId }) {
       </section>
 
       <LessonManager moduleId={module.id} lessons={lessons} isPublished={isPublished} onLessonsChanged={setLessonsOverride} />
+
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">Quizzes</h2>
+          <p className="text-sm text-slate-600">Quizzes in this module reach the same learners as the module.</p>
+        </div>
+        <Link
+          to={`/manage/quizzes/new?module=${module.id}`}
+          className="inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
+        >
+          Add quiz
+        </Link>
+      </section>
+      <ModuleQuizzes moduleId={module.id} publishedOnly={false} title="This module's quizzes" />
 
       {confirm === 'unpublish' && (
         <ConfirmDialog

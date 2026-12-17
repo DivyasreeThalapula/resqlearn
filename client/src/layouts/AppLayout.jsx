@@ -8,7 +8,13 @@ import { useAuth } from '../features/auth/useAuth'
 const navItems = (role) => [
   { to: '/dashboard', label: role === ROLES.SUPER_ADMIN ? 'Institutions' : role === ROLES.INSTITUTION_ADMIN ? 'My institution' : 'Home' },
   { to: '/learn', label: 'Learn' },
-  ...(role === ROLES.SUPER_ADMIN || role === ROLES.INSTITUTION_ADMIN ? [{ to: '/manage/modules', label: 'Manage modules' }] : []),
+  { to: '/quizzes', label: 'Quizzes' },
+  ...(role === ROLES.SUPER_ADMIN || role === ROLES.INSTITUTION_ADMIN
+    ? [
+        { to: '/manage/modules', label: 'Manage modules' },
+        { to: '/manage/quizzes', label: 'Manage quizzes' },
+      ]
+    : []),
 ]
 
 export function AppLayout() {

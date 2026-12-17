@@ -10,6 +10,13 @@ import { LessonPage } from '../pages/LessonPage'
 import { ManageModulesPage } from '../pages/ManageModulesPage'
 import { ModuleEditorPage } from '../pages/ModuleEditorPage'
 import { ModulePage } from '../pages/ModulePage'
+import { ManageQuizzesPage } from '../pages/ManageQuizzesPage'
+import { QuizAttemptPage } from '../pages/QuizAttemptPage'
+import { QuizDetailPage } from '../pages/QuizDetailPage'
+import { QuizEditorPage } from '../pages/QuizEditorPage'
+import { QuizHistoryPage } from '../pages/QuizHistoryPage'
+import { QuizResultsPage } from '../pages/QuizResultsPage'
+import { QuizzesPage } from '../pages/QuizzesPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { RegisterPage } from '../pages/RegisterPage'
@@ -40,6 +47,10 @@ export const router = createBrowserRouter([
           { path: '/learn', element: <LearnPage /> },
           { path: '/learn/:moduleId', element: <ModulePage /> },
           { path: '/learn/:moduleId/lessons/:lessonId', element: <LessonPage /> },
+          { path: '/quizzes', element: <QuizzesPage /> },
+          { path: '/quizzes/:quizId', element: <QuizDetailPage /> },
+          { path: '/quiz-attempts', element: <QuizHistoryPage /> },
+          { path: '/quiz-attempts/:attemptId', element: <QuizAttemptPage /> },
           {
             // Module management: super admins and institution admins. The API enforces this too.
             element: <ProtectedRoute roles={[ROLES.SUPER_ADMIN, ROLES.INSTITUTION_ADMIN]} />,
@@ -47,6 +58,10 @@ export const router = createBrowserRouter([
               { path: '/manage/modules', element: <ManageModulesPage /> },
               { path: '/manage/modules/new', element: <ModuleEditorPage /> },
               { path: '/manage/modules/:moduleId', element: <ModuleEditorPage /> },
+              { path: '/manage/quizzes', element: <ManageQuizzesPage /> },
+              { path: '/manage/quizzes/new', element: <QuizEditorPage /> },
+              { path: '/manage/quizzes/:quizId', element: <QuizEditorPage /> },
+              { path: '/manage/quizzes/:quizId/results', element: <QuizResultsPage /> },
             ],
           },
           {
