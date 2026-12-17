@@ -1,0 +1,24 @@
+{
+  "name": "resqlearn",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "concurrently \"npm run dev --prefix server\" \"npm run dev --prefix client\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DivyasreeThalapula/resqlearn.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/DivyasreeThalapula/resqlearn/issues"
+  },
+  "homepage": "https://github.com/DivyasreeThalapula/resqlearn#readme",
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
