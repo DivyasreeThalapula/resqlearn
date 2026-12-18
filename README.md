@@ -120,9 +120,18 @@ Never commit `server/.env`. It is ignored by git; only `server/.env.example` (no
    - Expires after `JWT_EXPIRES_IN_HOURS`.
 
    The token is never included in a response body.
-3. On every protected request, the `authenticate` middleware verifies the token and **loads the user from the database**. The token only contains the user ID, so role changes and deactivations take effect immediately, and the browser can never claim a role.
+3. On every protected request, the `authenticate` middleware verifies the token and **loads the user from the database**. The token only contains the user ID and a session version (`ver`), so role changes and deactivations take effect immediately, and the browser can never claim a role.
 4. **Session restore:** when the app loads, it calls `GET /api/auth/me`. A `200` means the user is still signed in; a `401` means they are not.
 5. **Log out** (`POST /api/auth/logout`) clears the cookie using exactly the same options it was set with.
+
+### Passwords and sessions
+
+- **Session versions.** Each user has a `tokenVersion`, and every login token records the version it was issued with. Changing your password, an admin reset and "sign out of all devices" raise the version, so every older token is rejected (**401**) on its next request. The browser that made the change gets a fresh cookie and stays signed in. Tokens issued before this existed have no `ver` and count as version 0, so nobody was logged out by the upgrade.
+- **Change your password** (`PATCH /api/auth/password`, `{ currentPassword, newPassword }`) on the **Profile** page. The new password follows the normal rules and must differ from the current one. A wrong current password gives **400** and changes nothing. Wrong attempts are limited to 5 per 15 minutes per user (**429**).
+- **Sign out of all other devices** (`POST /api/auth/sessions/revoke`), also on the Profile page.
+- **Admin password reset** (`POST /api/institutions/:id/{admins|teachers|students}/:userId/reset-password`): same permissions as editing that member. The server creates a random 12-character temporary password without look-alike characters, stores only its bcrypt hash, ends the member's sessions, and returns the temporary password **once** in the response (`Cache-Control: no-store`). It is never logged.
+- **Choose your own password at first login.** Accounts whose password an admin chose (new members, the first admin created with an institution, and every reset) have `mustChangePassword: true`. They can still log in, but every route except `GET /api/auth/me`, `POST /api/auth/logout` and `PATCH /api/auth/password` answers **403** with `"code": "PASSWORD_CHANGE_REQUIRED"`, and the app shows the "Choose a new password" screen. Public sign-ups and super admins choose their own password and are never flagged. Accounts created before this feature are not flagged.
+- **Super admin recovery.** Super admins can't be reset through the API. Run `npm run reset-super-admin-password --prefix server` on a trusted machine: it asks for the email and a hidden new password, and ends that account's sessions.
 
 If the frontend and API are ever deployed on **different sites** (e.g. `app.vercel.app` and `api.onrender.com`), set `COOKIE_SAME_SITE=none` (which forces `Secure`) and add CSRF protection. Serving both from one domain, with the API under `/api`, keeps the simpler and safer `lax` setting.
 
@@ -134,7 +143,9 @@ If the frontend and API are ever deployed on **different sites** (e.g. `app.verc
 | POST | `/api/auth/register` | – | Create a student account |
 | POST | `/api/auth/login` | – | Log in; sets the `resq_token` cookie |
 | POST | `/api/auth/logout` | – | Clear the session cookie |
-| GET | `/api/auth/me` | cookie | Current user |
+| GET | `/api/auth/me` | cookie | Current user, with `mustChangePassword` and `institutionName` |
+| PATCH | `/api/auth/password` | cookie | Change your password `{ currentPassword, newPassword }`; ends other sessions |
+| POST | `/api/auth/sessions/revoke` | cookie | Sign out of all other devices |
 
 **Register**
 
@@ -169,7 +180,7 @@ Set-Cookie: resq_token=…; Max-Age=86400; Path=/api; HttpOnly; SameSite=Lax
 | --- | --- |
 | 400 | Invalid input (field-level `details`) or malformed JSON |
 | 401 | Wrong email/password (always the same generic message), or no/expired/invalid session |
-| 403 | Account deactivated, role not allowed, or no institution for an institution-only route |
+| 403 | Account deactivated, role not allowed, no institution for an institution-only route, or `code: "PASSWORD_CHANGE_REQUIRED"` until an admin-set password is replaced |
 | 404 | Unknown route, or a record outside your institution |
 | 409 | Email already registered |
 | 429 | Too many requests |
@@ -230,6 +241,7 @@ All of this is enforced by the API. The frontend only hides what a role can't us
 | GET | `/api/institutions/:id/stats` | super admin, own admin | Admins, teachers and students: total, active, inactive |
 | GET / POST | `/api/institutions/:id/admins` | super admin | List / add institution admins |
 | PATCH | `/api/institutions/:id/admins/:userId` | super admin | Update `{ name, email, isActive }` |
+| POST | `/api/institutions/:id/{admins\|teachers\|students}/:userId/reset-password` | same as updating that member | Reset to a temporary password, returned once |
 | GET / POST | `/api/institutions/:id/teachers` | super admin, own admin | List (`?page&limit&search&status`) / add teachers |
 | PATCH | `/api/institutions/:id/teachers/:userId` | super admin, own admin | Update `{ name, email, isActive }` |
 | GET / POST | `/api/institutions/:id/students` | super admin, own admin | List / add students |
@@ -267,7 +279,7 @@ POST /api/institutions
 - **Deactivated user.** Their session stops working immediately (**401**), because every request re-checks the account.
 - **Codes and emails.** Institution codes are stored in upper case and must be unique (**409**). Emails must be unique across the whole platform (**409**).
 - **Atomic provisioning.** An institution and its first admin are saved in one MongoDB transaction: both or neither. MongoDB Atlas supports transactions. On a standalone local MongoDB without transactions, the server falls back to deleting the new institution if the admin can't be created.
-- **Temporary passwords.** Admins set a temporary password and share it with the person. There is no email invitation, forced password change or password reset yet.
+- **Temporary passwords.** Admins set a starting password and share it with the person, who must choose their own at first login. Admins can also reset a member's password; the app shows the new temporary password once. There is no email invitation or self-service "forgot password" yet.
 - **Search.** Search text is matched literally and case-insensitively; special characters can't form patterns.
 
 ### Rate limits
@@ -275,6 +287,7 @@ POST /api/institutions
 - **All `/api` requests:** 100 per 15 minutes per IP.
 - **Failed logins:** 10 per 15 minutes per **IP + email**. Students in one school usually share an IP address, so this stops guessing one account without locking out the whole class.
 - **Registrations:** 50 per hour per IP.
+- **Wrong current password when changing your password:** 5 per 15 minutes per user.
 
 ## Learning modules
 
@@ -462,6 +475,8 @@ Run from the project root:
 | `npm start` | Start the API without auto-restart |
 | `npm run lint` | Lint the frontend |
 | `npm test` | Run all backend tests |
+| `npm run create-super-admin --prefix server` | Create a super admin (asks for the password without showing it) |
+| `npm run reset-super-admin-password --prefix server` | Reset a super admin's password and end its sessions |
 
 ## Testing
 
