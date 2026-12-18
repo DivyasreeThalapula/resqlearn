@@ -14,12 +14,13 @@ export const apiClient = axios.create({
 
 /** A consistent error shape for every failed API call. */
 export class ApiRequestError extends Error {
-  constructor(message, { status = 0, details = [], code = null } = {}) {
+  constructor(message, { status = 0, details = [], code = null, requestId = null } = {}) {
     super(message)
     this.name = 'ApiRequestError'
     this.status = status
     this.details = details
     this.code = code // machine-readable reason from the API, e.g. 'PASSWORD_CHANGE_REQUIRED'
+    this.requestId = requestId // matches the API's X-Request-Id header and logs
   }
 
   /** Server validation errors as { fieldName: message }, first message per field. */
@@ -92,11 +93,17 @@ apiClient.interceptors.response.use(
       onPasswordChangeRequired?.()
     }
 
+    const requestId = typeof data?.requestId === 'string' ? data.requestId : null
+    let message = data?.message || 'Something went wrong. Please try again.'
+    // For server errors, give the user a reference they can quote to an administrator.
+    if (status >= 500 && requestId) message = `${message} (Reference: ${requestId})`
+
     return Promise.reject(
-      new ApiRequestError(data?.message || 'Something went wrong. Please try again.', {
+      new ApiRequestError(message, {
         status,
         details: Array.isArray(data?.details) ? data.details : [],
         code: typeof data?.code === 'string' ? data.code : null,
+        requestId,
       }),
     )
   },

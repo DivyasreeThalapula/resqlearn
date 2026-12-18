@@ -6,6 +6,7 @@ import ApiError from "../../utils/ApiError.js";
 import { paginate } from "../../utils/pagination.js";
 import { containsText, statusFilter } from "../../utils/queryParams.js";
 import { supportsTransactions, withTransaction } from "../../utils/transaction.js";
+import { logger } from "../../config/logger.js";
 
 const DUPLICATE_CODE_MESSAGE = "An institution with this code already exists";
 
@@ -63,7 +64,7 @@ export const createInstitution = async ({ admin, ...fields }, actor) => {
 
   if (await supportsTransactions()) return withTransaction(createBoth);
 
-  console.warn("MongoDB transactions unavailable; creating institution and admin with rollback on failure");
+  logger.warn("MongoDB transactions unavailable; creating institution and admin with rollback on failure");
   const institution = await insertInstitution(fields, actor._id);
   try {
     return { institution, admin: await insertAdmin(admin, institution) };

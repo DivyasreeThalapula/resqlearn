@@ -27,12 +27,15 @@
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.6",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
     "zod": "^4.6.7"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "mongodb-memory-server": "^12.0.0"
+    "mongodb-memory-server": "^12.0.0",
+    "pino-pretty": "^13.2.0"
   }
 }

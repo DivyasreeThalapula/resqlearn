@@ -28,6 +28,14 @@ const envSchema = z.object({
   COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
   // Number of reverse proxies in front of the app (0 locally, usually 1 when hosted).
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  // Rate limits (see README "Rate limits"). Signed-in requests are counted per
+  // user, signed-out requests per IP address.
+  RATE_LIMIT_USER_PER_15MIN: z.coerce.number().int().min(1).default(300),
+  RATE_LIMIT_ANON_PER_15MIN: z.coerce.number().int().min(1).default(300),
+  RATE_LIMIT_LOGIN_FAILURES_PER_15MIN: z.coerce.number().int().min(1).default(10),
+  RATE_LIMIT_REGISTER_PER_HOUR: z.coerce.number().int().min(1).default(50),
+  // fatal | error | warn | info | debug | trace | silent. Tests default to silent.
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -61,6 +69,13 @@ const config = Object.freeze({
   mongoUri: env.MONGODB_URI,
   jwtSecret: env.JWT_SECRET,
   trustProxy: env.TRUST_PROXY,
+  logLevel: env.LOG_LEVEL ?? (env.NODE_ENV === "test" ? "silent" : "info"),
+  rateLimits: Object.freeze({
+    user: env.RATE_LIMIT_USER_PER_15MIN,
+    anonymous: env.RATE_LIMIT_ANON_PER_15MIN,
+    loginFailures: env.RATE_LIMIT_LOGIN_FAILURES_PER_15MIN,
+    register: env.RATE_LIMIT_REGISTER_PER_HOUR,
+  }),
   auth: Object.freeze({
     tokenTtlSeconds: env.JWT_EXPIRES_IN_HOURS * 60 * 60,
     cookieSameSite: env.COOKIE_SAME_SITE,

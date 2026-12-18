@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { ROLES } from '../constants/roles'
 import { AppLayout } from '../layouts/AppLayout'
+import { RouteErrorPage } from '../features/errors/RouteErrorPage'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { ChangePasswordPage } from '../pages/ChangePasswordPage'
 import { CreateInstitutionPage } from '../pages/CreateInstitutionPage'
@@ -26,63 +27,70 @@ import { ProtectedRoute } from '../routes/ProtectedRoute'
 import { PublicOnlyRoute } from '../routes/PublicOnlyRoute'
 
 export const router = createBrowserRouter([
-  { path: '/', element: <Navigate to="/dashboard" replace /> },
   {
-    element: <PublicOnlyRoute />,
+    // Any page that crashes (or fails to load after a deployment) shows a
+    // friendly screen with Reload and Go to home, instead of a blank page.
+    errorElement: <RouteErrorPage />,
     children: [
+      { path: '/', element: <Navigate to="/dashboard" replace /> },
       {
-        element: <AuthLayout />,
+        element: <PublicOnlyRoute />,
         children: [
-          { path: '/login', element: <LoginPage /> },
-          { path: '/register', element: <RegisterPage /> },
-        ],
-      },
-    ],
-  },
-  {
-    element: <ProtectedRoute />,
-    children: [
-      {
-        // Focused screen for accounts whose password was set by an administrator.
-        element: <AuthLayout />,
-        children: [{ path: '/change-password', element: <ChangePasswordPage /> }],
-      },
-      {
-        element: <AppLayout />,
-        children: [
-          { path: '/dashboard', element: <DashboardPage /> },
-          { path: '/profile', element: <ProfilePage /> },
-          { path: '/learn', element: <LearnPage /> },
-          { path: '/learn/:moduleId', element: <ModulePage /> },
-          { path: '/learn/:moduleId/lessons/:lessonId', element: <LessonPage /> },
-          { path: '/quizzes', element: <QuizzesPage /> },
-          { path: '/quizzes/:quizId', element: <QuizDetailPage /> },
-          { path: '/quiz-attempts', element: <QuizHistoryPage /> },
-          { path: '/quiz-attempts/:attemptId', element: <QuizAttemptPage /> },
           {
-            // Module management: super admins and institution admins. The API enforces this too.
-            element: <ProtectedRoute roles={[ROLES.SUPER_ADMIN, ROLES.INSTITUTION_ADMIN]} />,
+            element: <AuthLayout />,
             children: [
-              { path: '/manage/modules', element: <ManageModulesPage /> },
-              { path: '/manage/modules/new', element: <ModuleEditorPage /> },
-              { path: '/manage/modules/:moduleId', element: <ModuleEditorPage /> },
-              { path: '/manage/quizzes', element: <ManageQuizzesPage /> },
-              { path: '/manage/quizzes/new', element: <QuizEditorPage /> },
-              { path: '/manage/quizzes/:quizId', element: <QuizEditorPage /> },
-              { path: '/manage/quizzes/:quizId/results', element: <QuizResultsPage /> },
-            ],
-          },
-          {
-            // Super admin only. The API enforces this too; this just hides the pages.
-            element: <ProtectedRoute roles={[ROLES.SUPER_ADMIN]} />,
-            children: [
-              { path: '/institutions/new', element: <CreateInstitutionPage /> },
-              { path: '/institutions/:id', element: <InstitutionDetailPage /> },
+              { path: '/login', element: <LoginPage /> },
+              { path: '/register', element: <RegisterPage /> },
             ],
           },
         ],
       },
+      {
+        element: <ProtectedRoute />,
+        children: [
+          {
+            // Focused screen for accounts whose password was set by an administrator.
+            element: <AuthLayout />,
+            children: [{ path: '/change-password', element: <ChangePasswordPage /> }],
+          },
+          {
+            element: <AppLayout />,
+            children: [
+              { path: '/dashboard', element: <DashboardPage /> },
+              { path: '/profile', element: <ProfilePage /> },
+              { path: '/learn', element: <LearnPage /> },
+              { path: '/learn/:moduleId', element: <ModulePage /> },
+              { path: '/learn/:moduleId/lessons/:lessonId', element: <LessonPage /> },
+              { path: '/quizzes', element: <QuizzesPage /> },
+              { path: '/quizzes/:quizId', element: <QuizDetailPage /> },
+              { path: '/quiz-attempts', element: <QuizHistoryPage /> },
+              { path: '/quiz-attempts/:attemptId', element: <QuizAttemptPage /> },
+              {
+                // Module management: super admins and institution admins. The API enforces this too.
+                element: <ProtectedRoute roles={[ROLES.SUPER_ADMIN, ROLES.INSTITUTION_ADMIN]} />,
+                children: [
+                  { path: '/manage/modules', element: <ManageModulesPage /> },
+                  { path: '/manage/modules/new', element: <ModuleEditorPage /> },
+                  { path: '/manage/modules/:moduleId', element: <ModuleEditorPage /> },
+                  { path: '/manage/quizzes', element: <ManageQuizzesPage /> },
+                  { path: '/manage/quizzes/new', element: <QuizEditorPage /> },
+                  { path: '/manage/quizzes/:quizId', element: <QuizEditorPage /> },
+                  { path: '/manage/quizzes/:quizId/results', element: <QuizResultsPage /> },
+                ],
+              },
+              {
+                // Super admin only. The API enforces this too; this just hides the pages.
+                element: <ProtectedRoute roles={[ROLES.SUPER_ADMIN]} />,
+                children: [
+                  { path: '/institutions/new', element: <CreateInstitutionPage /> },
+                  { path: '/institutions/:id', element: <InstitutionDetailPage /> },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
-  { path: '*', element: <NotFoundPage /> },
 ])

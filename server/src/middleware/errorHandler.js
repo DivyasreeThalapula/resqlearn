@@ -51,11 +51,14 @@ const errorHandler = (err, req, res, next) => {
   }
 
   if (statusCode >= 500) {
-    console.error(`[${req.method} ${req.originalUrl}]`, err);
+    // Full error and stack go to the log only; the client gets a generic message.
+    (req.log ?? console).error({ err }, "Request failed with a server error");
   }
 
   const body = { success: false, message };
   if (code) body.code = code;
+  // Users can quote this ID; it matches the X-Request-Id header and the logs.
+  if (req.id) body.requestId = String(req.id);
   if (details?.length) body.details = details;
   if (statusCode >= 500 && !config.isProduction && err?.stack) body.stack = err.stack;
 

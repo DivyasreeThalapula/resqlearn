@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { FullPageLoader } from '../components/ui/FullPageLoader'
 import { SessionErrorScreen } from '../features/auth/components/SessionErrorScreen'
 import { useAuth } from '../features/auth/useAuth'
+import { AccessDenied } from '../features/errors/AccessDenied'
 
 /**
  * Only renders its child routes for logged-in users. Pass `roles` to restrict
@@ -27,7 +28,8 @@ export function ProtectedRoute({ roles }) {
     return <Navigate to="/change-password" replace state={{ from }} />
   }
 
-  if (roles && !roles.includes(user.role)) return <Navigate to="/dashboard" replace />
+  // Explain instead of silently redirecting. The API enforces the same rules.
+  if (roles && !roles.includes(user.role)) return <AccessDenied />
 
   return <Outlet />
 }
