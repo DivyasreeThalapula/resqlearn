@@ -29,7 +29,11 @@ const insertInstitution = async (fields, createdBy, session) => {
 };
 
 const insertAdmin = (admin, institution, session) =>
-  createUserAccount({ ...admin, role: ROLES.INSTITUTION_ADMIN, institution: institution._id }, { session });
+  createUserAccount(
+    // A super admin chose this password, so the new admin must replace it at first login.
+    { ...admin, role: ROLES.INSTITUTION_ADMIN, institution: institution._id, mustChangePassword: true },
+    { session }
+  );
 
 /**
  * Creates an institution and, optionally, its first administrator.

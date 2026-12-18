@@ -14,11 +14,12 @@ export const apiClient = axios.create({
 
 /** A consistent error shape for every failed API call. */
 export class ApiRequestError extends Error {
-  constructor(message, { status = 0, details = [] } = {}) {
+  constructor(message, { status = 0, details = [], code = null } = {}) {
     super(message)
     this.name = 'ApiRequestError'
     this.status = status
     this.details = details
+    this.code = code // machine-readable reason from the API, e.g. 'PASSWORD_CHANGE_REQUIRED'
   }
 
   /** Server validation errors as { fieldName: message }, first message per field. */
@@ -44,6 +45,21 @@ export const setUnauthorizedHandler = (handler) => {
     if (onUnauthorized === handler) onUnauthorized = null
   }
 }
+
+let onPasswordChangeRequired = null
+
+/**
+ * Registers what to do when the API says the user must change their password
+ * before doing anything else (403 PASSWORD_CHANGE_REQUIRED).
+ */
+export const setPasswordChangeRequiredHandler = (handler) => {
+  onPasswordChangeRequired = handler
+  return () => {
+    if (onPasswordChangeRequired === handler) onPasswordChangeRequired = null
+  }
+}
+
+export const PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED'
 
 const UNREACHABLE_MESSAGE = "Can't reach the server. Check your connection and try again."
 
@@ -72,11 +88,15 @@ apiClient.interceptors.response.use(
     if (status === 401 && !error.config?.skipUnauthorizedHandler) {
       onUnauthorized?.()
     }
+    if (status === 403 && data?.code === PASSWORD_CHANGE_REQUIRED) {
+      onPasswordChangeRequired?.()
+    }
 
     return Promise.reject(
       new ApiRequestError(data?.message || 'Something went wrong. Please try again.', {
         status,
         details: Array.isArray(data?.details) ? data.details : [],
+        code: typeof data?.code === 'string' ? data.code : null,
       }),
     )
   },

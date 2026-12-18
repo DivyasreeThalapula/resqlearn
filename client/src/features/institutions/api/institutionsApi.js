@@ -24,4 +24,10 @@ export const institutionsApi = {
     apiClient.post(`/institutions/${id}/${kind}`, payload).then((res) => res.data.user),
   updateMember: (id, kind, userId, payload) =>
     apiClient.patch(`/institutions/${id}/${kind}/${userId}`, payload).then((res) => res.data.user),
+  // Resolves to { user, temporaryPassword }. The temporary password is shown once and never stored.
+  resetMemberPassword: (id, kind, userId) =>
+    apiClient.post(`/institutions/${id}/${kind}/${userId}/reset-password`).then(({ data: body }) => ({
+      user: body.user,
+      temporaryPassword: body.temporaryPassword,
+    })),
 }

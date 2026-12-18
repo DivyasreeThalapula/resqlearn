@@ -15,6 +15,7 @@ const navItems = (role) => [
         { to: '/manage/quizzes', label: 'Manage quizzes' },
       ]
     : []),
+  { to: '/profile', label: 'Profile' },
 ]
 
 export function AppLayout() {
@@ -35,10 +36,10 @@ export function AppLayout() {
             <Logo />
           </Link>
           <div className="flex items-center gap-4">
-            <div className="hidden text-right sm:block">
+            <Link to="/profile" className="hidden rounded-md text-right hover:opacity-80 sm:block" aria-label="Your profile">
               <p className="text-sm font-semibold text-slate-900">{user.name}</p>
               <p className="text-xs text-slate-500">{ROLE_LABELS[user.role] ?? user.role}</p>
-            </div>
+            </Link>
             <Button variant="secondary" onClick={handleLogout} isLoading={isLoggingOut} loadingText="Logging out…">
               Log out
             </Button>

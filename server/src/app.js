@@ -48,7 +48,11 @@ const createApp = ({ rateLimits = {} } = {}) => {
 
   app.use(
     "/api/auth",
-    createAuthRouter({ loginLimit: rateLimits.login, registerLimit: rateLimits.register })
+    createAuthRouter({
+      loginLimit: rateLimits.login,
+      registerLimit: rateLimits.register,
+      passwordChangeLimit: rateLimits.passwordChange,
+    })
   );
 
   app.use("/api/institutions", createInstitutionRouter());

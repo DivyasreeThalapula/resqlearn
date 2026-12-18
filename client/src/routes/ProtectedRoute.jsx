@@ -21,6 +21,12 @@ export function ProtectedRoute({ roles }) {
     return <Navigate to="/login" replace state={{ from }} />
   }
 
+  // An administrator set this password: the user must choose their own first.
+  if (user.mustChangePassword && location.pathname !== '/change-password') {
+    const from = `${location.pathname}${location.search}${location.hash}`
+    return <Navigate to="/change-password" replace state={{ from }} />
+  }
+
   if (roles && !roles.includes(user.role)) return <Navigate to="/dashboard" replace />
 
   return <Outlet />

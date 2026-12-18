@@ -28,7 +28,7 @@ export const assertEmailAvailable = async (email, { excludeUserId, session } = {
  * `session` to make the write part of a transaction.
  */
 export const createUserAccount = async (
-  { name, email, password, role, institution = null },
+  { name, email, password, role, institution = null, mustChangePassword = false },
   { session } = {}
 ) => {
   await assertEmailAvailable(email, { session });
@@ -36,7 +36,7 @@ export const createUserAccount = async (
 
   try {
     const [user] = await User.create(
-      [{ name, email, password: passwordHash, role, institution }],
+      [{ name, email, password: passwordHash, role, institution, mustChangePassword }],
       { session }
     );
     return user;

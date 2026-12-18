@@ -11,7 +11,8 @@
     "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
     "test:unit": "node --test \"tests/unit/**/*.test.js\"",
     "test:integration": "node --test --test-concurrency=1 \"tests/integration/**/*.test.js\"",
-    "create-super-admin": "node scripts/createSuperAdmin.js"
+    "create-super-admin": "node scripts/createSuperAdmin.js",
+    "reset-super-admin-password": "node scripts/resetSuperAdminPassword.js"
   },
   "engines": {
     "node": ">=22.12.0"

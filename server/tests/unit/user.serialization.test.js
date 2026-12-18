@@ -13,14 +13,16 @@ describe("user serialisation never exposes the password hash", () => {
   it("toPublicUser returns only the allow-listed fields", () => {
     const publicUser = toPublicUser(makeUser());
     assert.deepEqual(Object.keys(publicUser).sort(), [
-      "createdAt", "email", "id", "institution", "isActive", "name", "role", "updatedAt",
+      "createdAt", "email", "id", "institution", "isActive", "mustChangePassword", "name", "role", "updatedAt",
     ]);
+    assert.equal("tokenVersion" in publicUser, false);
     assert.equal(JSON.stringify(publicUser).includes("$2b$"), false);
   });
 
   it("a full document sent with JSON.stringify / res.json has no hash (safety net)", () => {
     const json = JSON.parse(JSON.stringify(makeUser()));
     assert.equal(json.password, undefined);
+    assert.equal(json.tokenVersion, undefined);
     assert.equal(json.__v, undefined);
     assert.equal(json.email, "asha@example.com");
   });
@@ -30,6 +32,8 @@ describe("user serialisation never exposes the password hash", () => {
     assert.equal(user.role, "student");
     assert.equal(user.isActive, true);
     assert.equal(user.institution, null);
+    assert.equal(user.tokenVersion, 0);
+    assert.equal(user.mustChangePassword, false);
   });
 
   it("rejects roles outside the allowed list at the model level too", async () => {

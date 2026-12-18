@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createAccountSchema, emailField } from "../users/user.schemas.js";
+import { createAccountSchema, emailField, newPasswordField } from "../users/user.schemas.js";
 
 // Public sign-up: name, email and password only. Unknown fields such as
 // `role`, `institution` or `isActive` are rejected (see createAccountSchema).
@@ -11,3 +11,18 @@ export const loginSchema = z
     password: z.string({ error: "Password is required" }).min(1, "Password is required").max(200),
   })
   .strict();
+
+/** Changing your own password: the current one proves it's really you. */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string({ error: "Current password is required" })
+      .min(1, "Current password is required")
+      .max(200),
+    newPassword: newPasswordField,
+  })
+  .strict()
+  .refine((data) => data.newPassword !== data.currentPassword, {
+    message: "New password must be different from your current password",
+    path: ["newPassword"],
+  });

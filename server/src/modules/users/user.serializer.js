@@ -10,6 +10,7 @@ export const toPublicUser = (user) => ({
   // Works whether `institution` is an ObjectId or (later) a populated document.
   institution: user.institution ? String(user.institution._id ?? user.institution) : null,
   isActive: user.isActive,
+  mustChangePassword: Boolean(user.mustChangePassword),
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
 });

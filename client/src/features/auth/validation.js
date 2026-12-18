@@ -49,3 +49,19 @@ export const validateRegister = ({ name, email, password, confirmPassword }) => 
     confirmPassword: confirmError,
   })
 }
+
+export const validateChangePassword = ({ currentPassword, newPassword, confirmPassword }) => {
+  let newError = validateNewPassword(newPassword)
+  if (!newError && currentPassword && newPassword === currentPassword)
+    newError = 'New password must be different from your current password'
+
+  let confirmError = null
+  if (!confirmPassword) confirmError = 'Please confirm your new password'
+  else if (confirmPassword !== newPassword) confirmError = 'Passwords do not match'
+
+  return compactErrors({
+    currentPassword: currentPassword ? null : 'Current password is required',
+    newPassword: newError,
+    confirmPassword: confirmError,
+  })
+}
