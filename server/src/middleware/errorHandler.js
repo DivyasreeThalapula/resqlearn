@@ -15,9 +15,10 @@ const errorHandler = (err, req, res, next) => {
   let statusCode = 500;
   let message = "Internal server error";
   let details;
+  let code;
 
   if (err instanceof ApiError) {
-    ({ statusCode, message, details } = err);
+    ({ statusCode, message, details, code } = err);
   } else if (err instanceof ZodError) {
     statusCode = 400;
     message = "Validation failed";
@@ -54,6 +55,7 @@ const errorHandler = (err, req, res, next) => {
   }
 
   const body = { success: false, message };
+  if (code) body.code = code;
   if (details?.length) body.details = details;
   if (statusCode >= 500 && !config.isProduction && err?.stack) body.stack = err.stack;
 

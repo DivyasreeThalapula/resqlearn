@@ -3,11 +3,16 @@
  * Throw it anywhere in a request; the central error handler turns it into JSON.
  */
 export default class ApiError extends Error {
-  constructor(statusCode, message, details) {
+  /**
+   * `code` is an optional machine-readable reason (e.g. "PASSWORD_CHANGE_REQUIRED")
+   * that the client can act on without parsing the message.
+   */
+  constructor(statusCode, message, details, code) {
     super(message);
     this.name = "ApiError";
     this.statusCode = statusCode;
     this.details = details;
+    this.code = code;
   }
 
   static badRequest(message = "Bad request", details) {
@@ -18,8 +23,8 @@ export default class ApiError extends Error {
     return new ApiError(401, message);
   }
 
-  static forbidden(message = "You do not have permission to do this") {
-    return new ApiError(403, message);
+  static forbidden(message = "You do not have permission to do this", code) {
+    return new ApiError(403, message, undefined, code);
   }
 
   static notFound(message = "Resource not found") {

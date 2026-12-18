@@ -6,12 +6,14 @@ const ISSUER = "resqlearn-api";
 const AUDIENCE = "resqlearn-web";
 
 /**
- * The token only carries the user's ID (`sub`). Role, institution and account
- * status are always re-read from the database, so changes apply immediately
- * and the browser can never claim a role it doesn't have.
+ * The token only carries the user's ID (`sub`) and session version (`ver`).
+ * Role, institution and account status are always re-read from the database,
+ * so changes apply immediately and the browser can never claim a role it
+ * doesn't have. Raising the user's `tokenVersion` ends every session signed
+ * with an older version.
  */
-export const signAccessToken = (userId) =>
-  jwt.sign({}, config.jwtSecret, {
+export const signAccessToken = (userId, tokenVersion = 0) =>
+  jwt.sign({ ver: tokenVersion }, config.jwtSecret, {
     algorithm: ALGORITHM,
     subject: String(userId),
     issuer: ISSUER,

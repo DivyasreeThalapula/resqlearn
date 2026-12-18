@@ -12,7 +12,7 @@ import {
 import ApiError from "../../utils/ApiError.js";
 import { idParamsSchema } from "../../utils/queryParams.js";
 import * as institutions from "./institution.controller.js";
-import { createMember, listMembers, updateMember } from "./members.controller.js";
+import { createMember, listMembers, resetPassword, updateMember } from "./members.controller.js";
 import { loadAccessibleInstitution, requireActiveInstitution } from "./institution.middleware.js";
 import {
   createInstitutionSchema,
@@ -76,6 +76,14 @@ const createInstitutionRouter = () => {
       validateParams(memberParamsSchema),
       validateBody(updateAccountSchema),
       updateMember(role)
+    );
+    // Same permissions as editing the member: super admins reset admins;
+    // super admins and the institution's own admins reset teachers and students.
+    one.post(
+      `/${path}/:userId/reset-password`,
+      allowed,
+      validateParams(memberParamsSchema),
+      resetPassword(role)
     );
   }
 

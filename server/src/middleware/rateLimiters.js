@@ -34,6 +34,22 @@ export const createLoginLimiter = (limit = 10) =>
     message: tooManyRequests("Too many failed login attempts. Please wait 15 minutes and try again."),
   });
 
+/**
+ * Wrong current passwords on the change-password form, counted per signed-in
+ * user, so someone holding an unlocked session can't brute-force the password.
+ * Must run after `authenticate`. Successful changes are not counted.
+ */
+export const createPasswordChangeLimiter = (limit = 5) =>
+  rateLimit({
+    windowMs: FIFTEEN_MINUTES,
+    limit,
+    skipSuccessfulRequests: true,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: (req) => `user:${req.user?._id ?? "anonymous"}`,
+    message: tooManyRequests("Too many incorrect attempts. Please wait 15 minutes and try again."),
+  });
+
 /** Account creation per IP address, generous enough for a class signing up together. */
 export const createRegisterLimiter = (limit = 50) =>
   rateLimit({

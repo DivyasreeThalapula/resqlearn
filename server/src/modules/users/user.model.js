@@ -19,6 +19,13 @@ const userSchema = new mongoose.Schema(
     // Optional for now; becomes the basis of institution-level data isolation.
     institution: { type: mongoose.Schema.Types.ObjectId, ref: "Institution", default: null, index: true },
     isActive: { type: Boolean, default: true },
+    // Raised whenever every existing session must end (password change, admin
+    // reset, "sign out of all devices"). Login tokens carry the version they were
+    // issued with; a token whose version no longer matches is rejected.
+    tokenVersion: { type: Number, default: 0, min: 0 },
+    // Set when an admin chooses the password (new member or reset). The user must
+    // choose their own password before they can use anything else.
+    mustChangePassword: { type: Boolean, default: false },
   },
   {
     timestamps: true,
@@ -27,6 +34,7 @@ const userSchema = new mongoose.Schema(
     toJSON: {
       transform: (doc, ret) => {
         delete ret.password;
+        delete ret.tokenVersion; // internal session counter, never sent to clients
         delete ret.__v;
         return ret;
       },

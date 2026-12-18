@@ -1,4 +1,5 @@
 import config from "../../config/env.js";
+import { signAccessToken } from "./auth.tokens.js";
 
 export const AUTH_COOKIE_NAME = "resq_token";
 
@@ -16,6 +17,11 @@ export const setAuthCookie = (res, token) => {
     ...cookieOptions(),
     maxAge: config.auth.tokenTtlSeconds * 1000,
   });
+};
+
+/** Starts (or renews) the browser's session for this user at their current token version. */
+export const issueSession = (res, user) => {
+  setAuthCookie(res, signAccessToken(user._id, user.tokenVersion ?? 0));
 };
 
 export const clearAuthCookie = (res) => {
