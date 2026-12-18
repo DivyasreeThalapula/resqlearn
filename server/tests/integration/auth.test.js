@@ -121,7 +121,9 @@ describe("POST /api/auth/login", () => {
     const unknownEmail = await login({ email: "nobody@example.com", password: "wrongPass123" });
     assert.equal(wrongPassword.status, 401);
     assert.equal(unknownEmail.status, 401);
-    assert.deepEqual(wrongPassword.body, unknownEmail.body);
+    // Identical apart from each response's own request ID, so nothing reveals which emails exist.
+    const withoutRequestId = ({ requestId, ...rest }) => (assert.ok(requestId), rest);
+    assert.deepEqual(withoutRequestId(wrongPassword.body), withoutRequestId(unknownEmail.body));
     assert.equal(wrongPassword.body.message, "Invalid email or password");
     assert.equal(findAuthCookie(wrongPassword.setCookies), null);
   });
