@@ -39,9 +39,10 @@ describe("POST /api/auth/register", () => {
     assert.equal(res.status, 201);
     assert.equal(res.body.success, true);
     assert.deepEqual(Object.keys(res.body.user).sort(), [
-      "createdAt", "email", "id", "institution", "isActive", "name", "role", "updatedAt",
+      "createdAt", "email", "id", "institution", "isActive", "mustChangePassword", "name", "role", "updatedAt",
     ]);
     assert.equal(res.body.user.role, ROLES.STUDENT);
+    assert.equal(res.body.user.mustChangePassword, false, "people who choose their own password aren't forced to change it");
     assert.equal(res.body.user.institution, null);
     assert.equal(res.text.includes(newUser.password), false);
     assert.equal(findAuthCookie(res.setCookies), null, "registration does not log the user in");

@@ -8,11 +8,16 @@ const userId = "665f1c2b9a1d4e0012345678";
 const claims = { sub: userId, iss: "resqlearn-api", aud: "resqlearn-web" };
 
 describe("access tokens", () => {
-  it("contain only the user ID and an expiry", () => {
+  it("contain only the user ID, the session version and an expiry", () => {
     const payload = verifyAccessToken(signAccessToken(userId));
     assert.equal(payload.sub, userId);
+    assert.equal(payload.ver, 0);
     assert.equal(payload.exp - payload.iat, 60 * 60); // JWT_EXPIRES_IN_HOURS=1 in tests
-    assert.deepEqual(Object.keys(payload).sort(), ["aud", "exp", "iat", "iss", "sub"]);
+    assert.deepEqual(Object.keys(payload).sort(), ["aud", "exp", "iat", "iss", "sub", "ver"]);
+  });
+
+  it("carry the session version they were issued with", () => {
+    assert.equal(verifyAccessToken(signAccessToken(userId, 3)).ver, 3);
   });
 
   it("rejects an expired token", () => {

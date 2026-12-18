@@ -68,6 +68,7 @@ describe("POST /api/institutions", () => {
 
     const login = await api.request("POST", "/api/auth/login", { body: { email: newAdmin.email, password: newAdmin.password } });
     assert.equal(login.status, 200, "the new admin can log in");
+    assert.equal(login.body.user.mustChangePassword, true, "and must replace the password the super admin chose");
   });
 
   it("rolls back the institution if the administrator can't be saved (transaction)", async () => {
