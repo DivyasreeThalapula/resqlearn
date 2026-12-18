@@ -16,4 +16,10 @@ export default defineConfig({
       },
     },
   },
+  // Frontend tests (npm test): components rendered in a simulated browser.
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.js',
+    include: ['src/**/*.test.{js,jsx}'],
+  },
 })
