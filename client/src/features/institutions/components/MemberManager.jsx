@@ -14,6 +14,7 @@ import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { institutionsApi } from '../api/institutionsApi'
 import { formatDate, MEMBER_KINDS, STATUS_FILTER_OPTIONS } from '../constants'
 import { MemberForm } from './MemberForm'
+import { TemporaryPasswordDialog } from './TemporaryPasswordDialog'
 
 const PAGE_SIZE = 10
 
@@ -27,7 +28,8 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
   const [page, setPage] = useState(1)
-  const [dialog, setDialog] = useState(null) // { type: 'add' | 'edit' | 'deactivate', member? }
+  // { type: 'add' | 'edit' | 'deactivate' | 'reset' | 'temporaryPassword', member?, temporaryPassword? }
+  const [dialog, setDialog] = useState(null)
   const [notice, setNotice] = useState('')
   const [actionError, setActionError] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim())
@@ -67,6 +69,14 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
   const setActive = async (member, isActive) => {
     const updated = await institutionsApi.updateMember(institutionId, kind, member.id, { isActive })
     afterChange(`${updated.name} was ${isActive ? 'activated' : 'deactivated'}.`)
+  }
+
+  // After a reset the temporary password is shown once, in its own dialog.
+  const resetPassword = async (member) => {
+    const { user, temporaryPassword } = await institutionsApi.resetMemberPassword(institutionId, kind, member.id)
+    setNotice(`${user.name}'s password was reset. They must choose a new one when they next log in.`)
+    setActionError('')
+    setDialog({ type: 'temporaryPassword', member: user, temporaryPassword })
   }
 
   const activate = (member) => {
@@ -148,6 +158,14 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
                       >
                         Edit
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setDialog({ type: 'reset', member })}
+                        className="font-semibold text-slate-600 hover:text-slate-800"
+                        aria-label={`Reset password for ${member.name}`}
+                      >
+                        Reset password
+                      </button>
                       {member.isActive ? (
                         <button
                           type="button"
@@ -194,6 +212,24 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
           message={`They will be signed out and won't be able to log in until reactivated. Their account and data are kept.`}
           confirmLabel="Deactivate"
           onConfirm={() => setActive(dialog.member, false)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.type === 'reset' && (
+        <ConfirmDialog
+          title={`Reset ${dialog.member.name}'s password?`}
+          message="A temporary password will be created and shown to you once. They will be signed out everywhere and must choose a new password when they next log in."
+          confirmLabel="Reset password"
+          onConfirm={() => resetPassword(dialog.member)}
+          // Keep the temporary-password dialog that the reset opened.
+          onClose={() => setDialog((current) => (current?.type === 'reset' ? null : current))}
+        />
+      )}
+      {dialog?.type === 'temporaryPassword' && (
+        <TemporaryPasswordDialog
+          name={dialog.member.name}
+          email={dialog.member.email}
+          temporaryPassword={dialog.temporaryPassword}
           onClose={() => setDialog(null)}
         />
       )}

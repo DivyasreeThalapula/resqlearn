@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { setUnauthorizedHandler } from '../../../services/apiClient'
+import { setPasswordChangeRequiredHandler, setUnauthorizedHandler } from '../../../services/apiClient'
 import { authApi } from '../api/authApi'
 import { AuthContext } from './AuthContext'
 
@@ -64,6 +64,25 @@ export function AuthProvider({ children }) {
   // Any API call answered with 401 means the session has ended.
   useEffect(() => setUnauthorizedHandler(clearSession), [clearSession])
 
+  // The API refuses everything until an admin-set password is replaced;
+  // ProtectedRoute then shows the change-password screen.
+  useEffect(
+    () =>
+      setPasswordChangeRequiredHandler(() =>
+        setUser((current) => (current ? { ...current, mustChangePassword: true } : current)),
+      ),
+    [],
+  )
+
+  // Other sessions end; the API gives this browser a fresh cookie.
+  const changePassword = useCallback(async (payload) => {
+    const updated = await authApi.changePassword(payload)
+    setUser((current) => ({ ...current, ...updated }))
+    return updated
+  }, [])
+
+  const revokeOtherSessions = useCallback(() => authApi.revokeOtherSessions(), [])
+
   const login = useCallback(async (credentials) => {
     const loggedInUser = await authApi.login(credentials)
     setUser(loggedInUser)
@@ -82,8 +101,18 @@ export function AuthProvider({ children }) {
   }, [clearSession])
 
   const value = useMemo(
-    () => ({ user, status, isAuthenticated: status === 'authenticated', login, register, logout, retrySession }),
-    [user, status, login, register, logout, retrySession],
+    () => ({
+      user,
+      status,
+      isAuthenticated: status === 'authenticated',
+      login,
+      register,
+      logout,
+      retrySession,
+      changePassword,
+      revokeOtherSessions,
+    }),
+    [user, status, login, register, logout, retrySession, changePassword, revokeOtherSessions],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

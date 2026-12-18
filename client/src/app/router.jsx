@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { ROLES } from '../constants/roles'
 import { AppLayout } from '../layouts/AppLayout'
 import { AuthLayout } from '../layouts/AuthLayout'
+import { ChangePasswordPage } from '../pages/ChangePasswordPage'
 import { CreateInstitutionPage } from '../pages/CreateInstitutionPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { InstitutionDetailPage } from '../pages/InstitutionDetailPage'
@@ -19,6 +20,7 @@ import { QuizResultsPage } from '../pages/QuizResultsPage'
 import { QuizzesPage } from '../pages/QuizzesPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
+import { ProfilePage } from '../pages/ProfilePage'
 import { RegisterPage } from '../pages/RegisterPage'
 import { ProtectedRoute } from '../routes/ProtectedRoute'
 import { PublicOnlyRoute } from '../routes/PublicOnlyRoute'
@@ -41,9 +43,15 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute />,
     children: [
       {
+        // Focused screen for accounts whose password was set by an administrator.
+        element: <AuthLayout />,
+        children: [{ path: '/change-password', element: <ChangePasswordPage /> }],
+      },
+      {
         element: <AppLayout />,
         children: [
           { path: '/dashboard', element: <DashboardPage /> },
+          { path: '/profile', element: <ProfilePage /> },
           { path: '/learn', element: <LearnPage /> },
           { path: '/learn/:moduleId', element: <ModulePage /> },
           { path: '/learn/:moduleId/lessons/:lessonId', element: <LessonPage /> },
