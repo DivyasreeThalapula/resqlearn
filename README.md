@@ -102,6 +102,11 @@ Open http://localhost:5173. In development the frontend calls `/api/...` on its 
 | `JWT_EXPIRES_IN_HOURS` | no | `24` | Session length (1–720 hours) |
 | `COOKIE_SAME_SITE` | no | `lax` | `lax`, `strict` or `none` (see below) |
 | `TRUST_PROXY` | no | `0` | Number of reverse proxies in front of the API (usually `1` when hosted) |
+| `RATE_LIMIT_USER_PER_15MIN` | no | `300` | Requests per 15 minutes for each signed-in user |
+| `RATE_LIMIT_ANON_PER_15MIN` | no | `300` | Signed-out requests per 15 minutes for each IP address |
+| `RATE_LIMIT_LOGIN_FAILURES_PER_15MIN` | no | `10` | Failed logins per 15 minutes for each IP address + email |
+| `RATE_LIMIT_REGISTER_PER_HOUR` | no | `50` | Sign-ups per hour for each IP address |
+| `LOG_LEVEL` | no | `info` (`silent` in tests) | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
 
 The server validates these at startup and refuses to start, listing what is wrong (names only, never values), if anything is missing or invalid.
 
@@ -174,7 +179,7 @@ POST /api/auth/login
 Set-Cookie: resq_token=…; Max-Age=86400; Path=/api; HttpOnly; SameSite=Lax
 ```
 
-**Errors** always look like `{ "success": false, "message": "…", "details": [{ "field": "email", "message": "…" }] }`. `details` is only included for validation errors.
+**Errors** always look like `{ "success": false, "message": "…", "requestId": "…", "details": [{ "field": "email", "message": "…" }] }`. `details` is only included for validation errors, and `code` when there is a machine-readable reason (such as `PASSWORD_CHANGE_REQUIRED`). `requestId` matches the `X-Request-Id` header and the server logs.
 
 | Status | When |
 | --- | --- |
@@ -284,10 +289,35 @@ POST /api/institutions
 
 ### Rate limits
 
-- **All `/api` requests:** 100 per 15 minutes per IP.
-- **Failed logins:** 10 per 15 minutes per **IP + email**. Students in one school usually share an IP address, so this stops guessing one account without locking out the whole class.
-- **Registrations:** 50 per hour per IP.
-- **Wrong current password when changing your password:** 5 per 15 minutes per user.
+Students in one school usually share a single public IP address, so limits are counted **per signed-in user** wherever possible. Every number below except the password-change limit can be changed with the environment variables listed above.
+
+| Limit | Default | Counted per |
+| --- | --- | --- |
+| All `/api` requests, signed in | 300 per 15 minutes | user |
+| All `/api` requests, signed out | 300 per 15 minutes | IP address |
+| Failed logins | 10 per 15 minutes | IP address + email |
+| Registrations | 50 per hour | IP address |
+| Wrong current password when changing your password | 5 per 15 minutes | user |
+
+- A request counts as signed in only if its login cookie carries a correctly signed token. Only the signature is checked, with no database lookup, so a forged or expired cookie counts as signed out.
+- `/api/health` is never limited.
+- A blocked request gets **429** with the usual error body, including its `requestId`.
+- **One server only.** Counters are kept in the server's memory: they reset when it restarts and aren't shared between servers. Before running more than one API server, give every limiter a shared store (for example Redis with `rate-limit-redis`, or MongoDB with `rate-limit-mongo`).
+
+### Logging and request IDs
+
+- The API logs with [pino](https://getpino.io): one JSON line per entry in production (searchable on most hosting platforms) and readable text in development. Set the level with `LOG_LEVEL`.
+- **Every request gets an ID.** It is returned in the `X-Request-Id` header and as `requestId` in every error response, so a user can quote it and an administrator can find the matching log lines. An `X-Request-Id` sent by a proxy is reused if it is at most 64 letters, digits, `.`, `_` or `-`; otherwise a new one is created. The web app shows it as "Reference: …" on server errors.
+- **Each request is logged** with only its ID, method, URL, status and duration: `info` for success, `warn` for 4xx and `error` for 5xx. `/api/health` is not logged.
+- **Never logged:** request or response bodies, headers (so no cookies or tokens), IP addresses, passwords, temporary passwords or password hashes. Cookie, authorization and password fields are also redacted if they ever reach the logger. Tests check this.
+- **Server errors** (5xx) are logged with the full error and stack trace; the client only gets "Internal server error" and the request ID.
+- **Error tracking** (for example Sentry) is not set up yet. That decision is open and depends on the hosting choice.
+
+### Errors in the web app
+
+- If a page crashes, the app shows "Something went wrong" with **Reload** and **Go to home** buttons instead of a blank page. Error details appear only in development, and stack traces never appear.
+- If a page's code fails to load because a new version was deployed while the tab was open, the app reloads once to get it. If that doesn't help, it shows "A new version of ResQLearn is available" with a Reload button.
+- Opening a page your role can't use shows "You don't have access to this page" instead of silently sending you to the dashboard.
 
 ## Learning modules
 
@@ -474,19 +504,22 @@ Run from the project root:
 | `npm run build` | Production build of the frontend into `client/dist` |
 | `npm start` | Start the API without auto-restart |
 | `npm run lint` | Lint the frontend |
-| `npm test` | Run all backend tests |
+| `npm test` | Run all backend and frontend tests |
 | `npm run create-super-admin --prefix server` | Create a super admin (asks for the password without showing it) |
 | `npm run reset-super-admin-password --prefix server` | Reset a super admin's password and end its sessions |
 
 ## Testing
 
 ```bash
-npm test                                  # everything (from the root)
+npm test                                  # everything (from the root): backend, then frontend
 npm run test:unit --prefix server         # fast, no database needed
 npm run test:integration --prefix server  # real API + throwaway in-memory MongoDB
+npm test --prefix client                  # frontend components (Vitest + React Testing Library)
 ```
 
 Tests never read `server/.env` and never touch your Atlas database. Integration tests start a temporary MongoDB using `mongodb-memory-server`. On its first run it downloads a MongoDB binary (around 100 MB, from `fastdl.mongodb.org`) and caches it. Institution tests use a one-node **replica set**, so transactions are tested the same way they run on Atlas. One test file deliberately uses a standalone server to test the no-transaction fallback.
+
+Frontend tests render components in a simulated browser (jsdom) and need no server. Name test files `*.test.jsx` next to the code they test.
 
 ## Roadmap
 
