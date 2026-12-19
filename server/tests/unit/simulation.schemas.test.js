@@ -64,6 +64,29 @@ describe("scenarioSchema (saving a draft scenario)", () => {
   });
 });
 
+describe("choice IDs in a saved scenario", () => {
+  it("accepts the IDs returned by GET /scenes, so the scenario can be saved back as read", () => {
+    const scenario = fireScenario();
+    scenario.scenes[0].choices[0].id = ID;
+    const result = scenarioSchema.safeParse(scenario);
+    assert.equal(result.success, true);
+    assert.equal(result.data.scenes[0].choices[0].id, ID);
+  });
+
+  it("rejects a malformed ID and the same ID on two choices", () => {
+    const malformed = fireScenario();
+    malformed.scenes[0].choices[0].id = "not-an-id";
+    assert.equal(scenarioSchema.safeParse(malformed).success, false);
+
+    const duplicated = fireScenario();
+    duplicated.scenes[0].choices[0].id = ID;
+    duplicated.scenes[1].choices[1].id = ID.toUpperCase();
+    const result = scenarioSchema.safeParse(duplicated);
+    assert.equal(result.success, false);
+    assert.deepEqual(fields(result), ["scenes"]);
+  });
+});
+
 describe("submitChoiceSchema", () => {
   it("takes only a choice ID and a revision", () => {
     assert.equal(submitChoiceSchema.safeParse({ choiceId: ID, revision: 0 }).success, true);

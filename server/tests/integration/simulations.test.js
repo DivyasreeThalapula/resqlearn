@@ -216,6 +216,47 @@ describe("the scenario and publishing", () => {
     return res.body.details;
   };
 
+  it("keeps choice IDs when the scenario is saved back as it was read", async () => {
+    await saveScenario(adminA, sim.id);
+    const read = await scenarioOf(adminA, sim.id);
+    const ids = read.scenes.flatMap((scene) => (scene.choices ?? []).map((c) => c.id));
+
+    const again = await saveScenario(adminA, sim.id, read);
+    assert.equal(again.status, 200, again.text);
+    assert.deepEqual(again.body.scenario.scenes.flatMap((scene) => (scene.choices ?? []).map((c) => c.id)), ids);
+    assert.deepEqual((await scenarioOf(adminA, sim.id)).scenes.flatMap((scene) => (scene.choices ?? []).map((c) => c.id)), ids);
+  });
+
+  it("gives new choices, and IDs that aren't this simulation's, fresh IDs", async () => {
+    await saveScenario(adminA, sim.id);
+    const read = await scenarioOf(adminA, sim.id);
+    const kept = read.scenes[0].choices[0].id;
+
+    const other = await createSimulation(adminA, moduleA);
+    await saveScenario(adminA, other.id);
+    const foreign = (await scenarioOf(adminA, other.id)).scenes[0].choices[0].id;
+
+    read.scenes[0].choices[1].id = foreign; // another simulation's choice
+    delete read.scenes[1].choices[0].id; // treated as a new choice
+    read.scenes[1].choices[1].id = new mongoose.Types.ObjectId().toString(); // made up
+    const res = await saveScenario(adminA, sim.id, read);
+    assert.equal(res.status, 200, res.text);
+
+    const saved = res.body.scenario;
+    assert.equal(saved.scenes[0].choices[0].id, kept);
+    const fresh = [saved.scenes[0].choices[1].id, saved.scenes[1].choices[0].id, saved.scenes[1].choices[1].id];
+    assert.ok(!fresh.includes(foreign), "never adopts another simulation's choice ID");
+    assert.equal(new Set([kept, ...fresh]).size, 4);
+    assert.ok(fresh.every((id) => /^[a-f\d]{24}$/.test(id)));
+  });
+
+  it("refuses the same choice ID on two choices (400)", async () => {
+    await saveScenario(adminA, sim.id);
+    const read = await scenarioOf(adminA, sim.id);
+    read.scenes[1].choices[0].id = read.scenes[0].choices[0].id;
+    assert.equal((await saveScenario(adminA, sim.id, read)).status, 400);
+  });
+
   it("saves a scenario and returns it with choice IDs", async () => {
     const res = await saveScenario(adminA, sim.id);
     assert.equal(res.status, 200, res.text);
@@ -594,3 +635,27 @@ describe("results and privacy", () => {
     assert.equal(await Simulation.countDocuments(), 1);
   });
 });
+
+describe("deleting a learning module that has simulations", () => {
+  it("is refused (409) and keeps the module, its simulation and its runs", async () => {
+    const sim = await publishedSimulation(adminA, moduleA);
+    await startRun(studentA, sim.id);
+
+    const res = await call("DELETE", `/api/modules/${moduleA}`, adminA.cookie);
+    assert.equal(res.status, 409, res.text);
+    assert.match(res.body.message, /simulations/);
+    assert.equal((await call("GET", `/api/modules/${moduleA}`, adminA.cookie)).status, 200);
+    assert.equal(await Simulation.countDocuments({ learningModule: moduleA }), 1);
+    assert.equal(await SimulationRun.countDocuments({ simulation: sim.id }), 1);
+    // Learners can still open the simulation, so nothing is orphaned.
+    assert.equal((await call("GET", `/api/simulations/${sim.id}`, studentA.cookie)).status, 200);
+  });
+
+  it("is refused for a draft simulation too, and allowed once the simulation is deleted", async () => {
+    const draft = await createSimulation(superAdmin, globalModule);
+    assert.equal((await call("DELETE", `/api/modules/${globalModule}`, superAdmin.cookie)).status, 409);
+    assert.equal((await call("DELETE", `/api/simulations/${draft.id}`, superAdmin.cookie)).status, 200);
+    assert.equal((await call("DELETE", `/api/modules/${globalModule}`, superAdmin.cookie)).status, 200);
+  });
+});
+

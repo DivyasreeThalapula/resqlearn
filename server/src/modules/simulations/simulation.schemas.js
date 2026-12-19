@@ -74,6 +74,9 @@ const sceneKey = z
 
 const choiceSchema = z
   .object({
+    // Optional: the ID from GET /scenes. Sending it back keeps the choice's ID
+    // across saves; a new or unknown ID gets a fresh one (see saveScenario).
+    id: objectIdSchema.optional(),
     text: text("Choice text", L.choiceTextMin, L.choiceTextMax),
     nextScene: sceneKey,
     feedback: text("Feedback", L.feedbackMin, L.feedbackMax),
@@ -119,7 +122,14 @@ export const scenarioSchema = z
   .refine((data) => data.startScene === null || data.scenes.some((s) => s.key === data.startScene), {
     message: "The start scene must be one of the scenes",
     path: ["startScene"],
-  });
+  })
+  .refine(
+    (data) => {
+      const ids = data.scenes.flatMap((s) => (s.choices ?? []).map((c) => c.id?.toLowerCase()).filter(Boolean));
+      return new Set(ids).size === ids.length;
+    },
+    { message: "Each choice ID can only be used once", path: ["scenes"] }
+  );
 
 // ----- Runs -----
 

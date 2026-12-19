@@ -7,7 +7,7 @@ import { ROLES } from "../users/user.roles.js";
 import ApiError from "../../utils/ApiError.js";
 import { paginate } from "../../utils/pagination.js";
 import { containsText } from "../../utils/queryParams.js";
-import { SIMULATION_STATUSES } from "./simulation.constants.js";
+import { SCENE_TYPES, SIMULATION_STATUSES } from "./simulation.constants.js";
 import { scenarioProblems } from "./simulation.graph.js";
 import Simulation from "./simulation.model.js";
 import SimulationRun from "./simulationRun.model.js";
@@ -131,6 +131,26 @@ export const deleteSimulation = async (simulation) => {
 };
 
 /**
+ * Choices keep their ID when the editor sends back an ID that one of this
+ * simulation's choices already has (from GET /scenes), so a choice keeps one
+ * identity across edits. Any other ID is ignored and a fresh one is created:
+ * the client can never pick IDs of its own.
+ */
+const withKeptChoiceIds = (simulation, scenes) => {
+  const existing = new Set(simulation.scenes.flatMap((scene) => scene.choices.map((choice) => String(choice._id))));
+  return scenes.map((scene) =>
+    scene.type === SCENE_TYPES.DECISION
+      ? {
+          ...scene,
+          choices: scene.choices.map(({ id, ...choice }) =>
+            id && existing.has(id.toLowerCase()) ? { ...choice, _id: id.toLowerCase() } : choice
+          ),
+        }
+      : scene
+  );
+};
+
+/**
  * Replaces the whole scenario. Only drafts can be edited, so a published
  * scenario is always one that passed the publish checks. A draft may be saved
  * unfinished; the rules are enforced when publishing.
@@ -139,7 +159,7 @@ export const saveScenario = async (simulation, { startScene, scenes }, user) => 
   if (simulation.status === SIMULATION_STATUSES.PUBLISHED) {
     throw ApiError.conflict("Move this simulation back to draft before changing its scenes");
   }
-  simulation.scenes = scenes;
+  simulation.scenes = withKeptChoiceIds(simulation, scenes);
   simulation.startScene = startScene ?? undefined;
   simulation.sceneCount = scenes.length;
   simulation.updatedBy = user._id;

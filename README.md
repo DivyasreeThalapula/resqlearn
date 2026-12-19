@@ -390,7 +390,7 @@ Each lesson belongs to one module and has a title, an optional short description
 | POST | `/api/modules` | super admin, institution admin | Create (as a draft). Super admins send `scope` (and `institution` when `scope` is `institution`) |
 | GET | `/api/modules/:id` | anyone who can see it | Details, with `lessonCount` and `canManage` |
 | PATCH | `/api/modules/:id` | managers | Update title, description, category, difficulty, duration, thumbnail, objectives |
-| DELETE | `/api/modules/:id` | managers | Delete the module, its lessons and all progress in it. Refused (409) while the module has quizzes |
+| DELETE | `/api/modules/:id` | managers | Delete the module, its lessons and all progress in it. Refused (409) while the module has quizzes or simulations |
 | PATCH | `/api/modules/:id/status` | managers | `{ "status": "published" }` or `{ "status": "draft" }` |
 | GET | `/api/modules/:id/lessons` | anyone who can see it | Lesson summaries in order |
 | POST | `/api/modules/:id/lessons` | managers | Add a lesson at the end |
@@ -525,7 +525,7 @@ A simulation is a branching emergency scenario attached to a learning module. Le
 
 ### Authoring and publishing
 
-The scenario is saved as one piece with `PUT /api/simulations/:id/scenes` (draft only). A draft may be unfinished. **Publishing is refused (409)** unless:
+The scenario is saved as one piece with `PUT /api/simulations/:id/scenes` (draft only). A draft may be unfinished. What `GET …/scenes` returns can be sent back as is: a choice that includes the `id` it was given keeps that ID, so it keeps one identity across edits. A choice without an `id`, or with an ID that isn't one of this simulation's choices, gets a new ID, and the same ID on two choices is refused (400). A learning module that has simulations can't be deleted (409), so simulations and their runs are never left without a module. **Publishing is refused (409)** unless:
 
 - there is a start scene that is a decision, and at least one ending;
 - every decision has **2–4 choices**, and each choice leads to a scene that exists;
@@ -559,7 +559,7 @@ The 409 lists every problem in `details`, and each message names its scene, for 
 | PATCH | `/api/simulations/:id` | managers | Title, description, `maxRuns` |
 | DELETE | `/api/simulations/:id` | managers | Only without runs |
 | PATCH | `/api/simulations/:id/status` | managers | `{ "status": "published" \| "draft" }`. Publishing runs the checks above |
-| GET / PUT | `/api/simulations/:id/scenes` | managers | Read / replace the scenario: `{ startScene, scenes: [...] }` (PUT only while draft) |
+| GET / PUT | `/api/simulations/:id/scenes` | managers | Read / replace the scenario: `{ startScene, scenes: [...] }` (PUT only while draft). Choices may include the `id` from GET to keep it |
 | POST | `/api/simulations/:id/runs` | students, teachers | Start or continue a run |
 | GET | `/api/simulations/:id/runs` | students, teachers | Your runs of this simulation |
 | GET | `/api/simulations/:id/results` | super admin, institution admin | Runs you may see, with learner name and email |
