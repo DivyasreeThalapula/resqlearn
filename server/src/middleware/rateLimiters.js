@@ -44,14 +44,15 @@ export const identifyRequester = (req) => {
 /**
  * General limit for every /api request. Students in one school usually share a
  * single public IP address, so signed-in requests are counted per user, and
- * only signed-out requests are counted per IP. The health check is not limited.
+ * only signed-out requests are counted per IP. The health and readiness checks
+ * are not limited.
  */
 export const createApiLimiter = ({ user = config.rateLimits.user, anonymous = config.rateLimits.anonymous } = {}) =>
   rateLimit({
     windowMs: FIFTEEN_MINUTES,
     limit: (req) => (identifyRequester(req).signedIn ? user : anonymous),
     keyGenerator: (req) => identifyRequester(req).key,
-    skip: (req) => req.path === "/health",
+    skip: (req) => req.path === "/health" || req.path === "/ready",
     standardHeaders: "draft-8",
     legacyHeaders: false,
     ...tooManyRequests("Too many requests, please try again later"),

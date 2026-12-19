@@ -1,5 +1,7 @@
 # ResQLearn
 
+[![CI](https://github.com/DivyasreeThalapula/resqlearn/actions/workflows/ci.yml/badge.svg)](https://github.com/DivyasreeThalapula/resqlearn/actions/workflows/ci.yml)
+
 **Learn. Prepare. Respond.**
 
 ResQLearn is a disaster preparedness and response education platform for schools and colleges. Students learn about disasters, practise emergency decision-making through interactive simulations, and institutions track and improve their preparedness.
@@ -96,12 +98,12 @@ Open http://localhost:5173. In development the frontend calls `/api/...` on its 
 | --- | --- | --- | --- |
 | `NODE_ENV` | no | `development` | `development`, `test` or `production` |
 | `PORT` | no | `5001` | API port (the Vite proxy expects 5001) |
-| `CLIENT_URL` | no | `http://localhost:5173` | Frontend origin allowed by CORS |
+| `CLIENT_URL` | no | `http://localhost:5173` (on Render: `RENDER_EXTERNAL_URL`) | Frontend origin allowed by CORS |
 | `MONGODB_URI` | **yes** | – | MongoDB connection string, including the database name (e.g. `/resqlearn`) |
 | `JWT_SECRET` | **yes** | – | At least 32 random characters |
 | `JWT_EXPIRES_IN_HOURS` | no | `24` | Session length (1–720 hours) |
 | `COOKIE_SAME_SITE` | no | `lax` | `lax`, `strict` or `none` (see below) |
-| `TRUST_PROXY` | no | `0` | Number of reverse proxies in front of the API (usually `1` when hosted) |
+| `TRUST_PROXY` | no | `0` | Number of reverse proxies in front of the API (see [DEPLOYMENT.md](DEPLOYMENT.md#trust_proxy) before changing it in production) |
 | `RATE_LIMIT_USER_PER_15MIN` | no | `300` | Requests per 15 minutes for each signed-in user |
 | `RATE_LIMIT_ANON_PER_15MIN` | no | `300` | Signed-out requests per 15 minutes for each IP address |
 | `RATE_LIMIT_LOGIN_FAILURES_PER_15MIN` | no | `10` | Failed logins per 15 minutes for each IP address + email |
@@ -507,6 +509,7 @@ Run from the project root:
 | `npm test` | Run all backend and frontend tests |
 | `npm run create-super-admin --prefix server` | Create a super admin (asks for the password without showing it) |
 | `npm run reset-super-admin-password --prefix server` | Reset a super admin's password and end its sessions |
+| `npm run db:indexes --prefix server` | Create any missing database indexes (never drops any); runs on every deploy |
 
 ## Testing
 
@@ -520,6 +523,34 @@ npm test --prefix client                  # frontend components (Vitest + React 
 Tests never read `server/.env` and never touch your Atlas database. Integration tests start a temporary MongoDB using `mongodb-memory-server`. On its first run it downloads a MongoDB binary (around 100 MB, from `fastdl.mongodb.org`) and caches it. Institution tests use a one-node **replica set**, so transactions are tested the same way they run on Atlas. One test file deliberately uses a standalone server to test the no-transaction fallback.
 
 Frontend tests render components in a simulated browser (jsdom) and need no server. Name test files `*.test.jsx` next to the code they test.
+
+## Deployment
+
+ResQLearn is deployed on Render as one web service that serves the built web app and the API (`/api`) from one HTTPS domain, with a separate staging service. Everything is described in [`render.yaml`](render.yaml). The step-by-step guide, [DEPLOYMENT.md](DEPLOYMENT.md), covers:
+
+- MongoDB Atlas setup;
+- every environment variable, including `TRUST_PROXY` and `CLIENT_URL`;
+- the first super admin;
+- index builds;
+- backups and a restore test;
+- staging;
+- CI.
+
+In production (`NODE_ENV=production`) the server also serves `client/dist`: hashed assets are cached for a year, `index.html` never, and app pages fall back to `index.html`.
+
+| Endpoint | Meaning |
+| --- | --- |
+| `GET /api/health` | The server is running (Render's health check) |
+| `GET /api/ready` | The database answers right now: `200` ready, `503` unavailable |
+
+### Continuous integration
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push and pull request. It uses no secrets.
+
+- **Checks:** lint, build, all server tests (in-memory MongoDB) and client tests.
+- **Audit:** `npm audit --omit=dev --audit-level=high` for the root, server and client.
+
+Render deploys a commit only after these checks pass. Whether `main` requires a passing run before merging is a team decision (see [DEPLOYMENT.md](DEPLOYMENT.md#requiring-ci-before-merging-team-decision)).
 
 ## Roadmap
 

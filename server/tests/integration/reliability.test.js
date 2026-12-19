@@ -147,7 +147,7 @@ describe("logs", () => {
     assert.equal(reset.status, 200);
 
     const text = logs.text();
-    assert.ok(logs.entries().length >= 6, "requests were logged");
+    assert.equal(logs.entries().length, 5, "all five requests were logged");
     for (const secret of [
       "registerPass111", "changedPass222", "wrongGuess333", TEST_PASSWORD,
       token, newToken, reset.body.temporaryPassword, "resq_token",

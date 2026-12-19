@@ -41,6 +41,8 @@ export const logger = createLogger();
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 export const isValidRequestId = (value) => typeof value === "string" && REQUEST_ID_PATTERN.test(value);
 
+const PROBE_URLS = new Set(["/api/health", "/api/ready"]);
+
 /** Options for pino-http: request IDs, levels, and what each request log contains. */
 export const requestLogOptions = (log) => ({
   logger: log,
@@ -55,7 +57,8 @@ export const requestLogOptions = (log) => ({
     if (res.statusCode >= 400) return "warn";
     return "info";
   },
-  autoLogging: { ignore: (req) => req.url === "/api/health" },
+  // Health and readiness probes run every few seconds; logging them is noise.
+  autoLogging: { ignore: (req) => PROBE_URLS.has(req.url) },
   // Only these fields are logged: no headers (cookies, tokens), no IP address,
   // no request or response body.
   serializers: {

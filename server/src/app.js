@@ -1,3 +1,5 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
@@ -5,8 +7,10 @@ import cookieParser from "cookie-parser";
 import { pinoHttp } from "pino-http";
 import { logger as defaultLogger, requestLogOptions } from "./config/logger.js";
 import config from "./config/env.js";
+import { isDatabaseReady } from "./config/db.js";
 import { createApiLimiter } from "./middleware/rateLimiters.js";
 import notFound from "./middleware/notFound.js";
+import { createClientHandler } from "./middleware/serveClient.js";
 import errorHandler from "./middleware/errorHandler.js";
 import createAuthRouter from "./modules/auth/auth.routes.js";
 import createInstitutionRouter from "./modules/institutions/institution.routes.js";
@@ -15,6 +19,19 @@ import createProgressRouter from "./modules/progress/progress.routes.js";
 import { createQuizAttemptRouter, createQuizRouter } from "./modules/quizzes/quiz.routes.js";
 import createUserRouter from "./modules/users/user.routes.js";
 
+// The production build of the web app (npm run build).
+export const DEFAULT_CLIENT_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../client/dist");
+
+// Media the web app may show in lessons (see client/src/features/learning/media.js):
+// images and video files from any HTTPS site, and YouTube/Vimeo players.
+const contentSecurityPolicy = {
+  directives: {
+    "img-src": ["'self'", "data:", "https:"],
+    "media-src": ["'self'", "https:"],
+    "frame-src": ["https://www.youtube-nocookie.com", "https://player.vimeo.com"],
+  },
+};
+
 /**
  * Builds the Express application without starting a server or touching the
  * database, so it can be reused by server.js and by automated tests.
@@ -22,8 +39,16 @@ import createUserRouter from "./modules/users/user.routes.js";
  * `options.logger` lets tests capture the logs.
  * `options.rateLimits` lets tests use different limits; production code
  * should rely on the defaults.
+ * `options.clientDist` is the folder of the built web app to serve; by default
+ * client/dist in production and nothing otherwise (Vite serves it in development).
+ * `options.checkReadiness` lets tests replace the database check of /api/ready.
  */
-const createApp = ({ rateLimits = {}, logger = defaultLogger } = {}) => {
+const createApp = ({
+  rateLimits = {},
+  logger = defaultLogger,
+  clientDist = config.isProduction ? DEFAULT_CLIENT_DIST : null,
+  checkReadiness = isDatabaseReady,
+} = {}) => {
   const app = express();
 
   // First, so every response (including 404 and 429) gets an X-Request-Id and is logged.
@@ -33,7 +58,7 @@ const createApp = ({ rateLimits = {}, logger = defaultLogger } = {}) => {
   app.set("trust proxy", config.trustProxy);
 
   // Security headers
-  app.use(helmet());
+  app.use(helmet({ contentSecurityPolicy }));
 
   // Only our frontend may call the API from a browser, and `credentials`
   // allows the browser to send the HTTP-only auth cookie.
@@ -59,6 +84,18 @@ const createApp = ({ rateLimits = {}, logger = defaultLogger } = {}) => {
     });
   });
 
+  // Readiness: can the API serve requests right now (is the database reachable)?
+  // Separate from /api/health, which only says the process is up.
+  app.get("/api/ready", async (req, res) => {
+    const ready = await checkReadiness();
+    res.status(ready ? 200 : 503).json({
+      success: ready,
+      status: ready ? "ready" : "unavailable",
+      checks: { database: ready ? "up" : "down" },
+      timestamp: new Date().toISOString(),
+    });
+  });
+
   app.use(
     "/api/auth",
     createAuthRouter({
@@ -74,6 +111,15 @@ const createApp = ({ rateLimits = {}, logger = defaultLogger } = {}) => {
   app.use("/api/progress", createProgressRouter());
   app.use("/api/quizzes", createQuizRouter());
   app.use("/api/quiz-attempts", createQuizAttemptRouter());
+
+  if (clientDist) {
+    const clientHandler = createClientHandler(clientDist);
+    if (clientHandler) {
+      app.use(clientHandler);
+    } else {
+      logger.warn(`Web app not found in ${clientDist}; run "npm run build" to serve it from the API.`);
+    }
+  }
 
   app.use(notFound);
   app.use(errorHandler);
