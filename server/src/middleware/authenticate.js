@@ -1,9 +1,11 @@
 import ApiError from "../utils/ApiError.js";
 import { AUTH_COOKIE_NAME, clearAuthCookie } from "../modules/auth/auth.cookies.js";
 import { verifyAccessToken } from "../modules/auth/auth.tokens.js";
+import { isWaitingForGuardianConsent } from "../modules/privacy/privacy.rules.js";
 import { findActiveUserById } from "../modules/users/user.service.js";
 
 export const PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
+export const GUARDIAN_CONSENT_REQUIRED = "GUARDIAN_CONSENT_REQUIRED";
 
 /**
  * Requires a valid session. Reads the JWT from the HTTP-only cookie, verifies
@@ -17,9 +19,14 @@ export const PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
  * While an account must change its password, only routes built with
  * `allowPasswordChange` (who am I, log out, change password) are open; every
  * other route answers 403 with code PASSWORD_CHANGE_REQUIRED.
+ *
+ * With REQUIRE_GUARDIAN_CONSENT on, a student who may be under 18 and has no
+ * guardian consent recorded can only use those routes and the privacy routes
+ * (`allowPendingConsent`); everything else answers 403 with code
+ * GUARDIAN_CONSENT_REQUIRED.
  */
 const createAuthenticate =
-  ({ allowPasswordChange = false } = {}) =>
+  ({ allowPasswordChange = false, allowPendingConsent = allowPasswordChange } = {}) =>
   async (req, res, next) => {
     const token = req.cookies?.[AUTH_COOKIE_NAME];
     if (!token) {
@@ -59,6 +66,15 @@ const createAuthenticate =
       );
     }
 
+    if (!allowPendingConsent && isWaitingForGuardianConsent(user)) {
+      return next(
+        ApiError.forbidden(
+          "Your school needs to record consent from your parent or guardian before you can continue.",
+          GUARDIAN_CONSENT_REQUIRED
+        )
+      );
+    }
+
     next();
   };
 
@@ -66,5 +82,8 @@ const authenticate = createAuthenticate();
 
 /** For the few routes a user who must change their password may still use. */
 export const authenticateAllowingPasswordChange = createAuthenticate({ allowPasswordChange: true });
+
+/** For the privacy routes: open while guardian consent is pending, not while a password change is due. */
+export const authenticateAllowingPendingConsent = createAuthenticate({ allowPendingConsent: true });
 
 export default authenticate;

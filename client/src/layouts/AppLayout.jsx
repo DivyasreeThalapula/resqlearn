@@ -4,6 +4,7 @@ import { Button } from '../components/ui/Button'
 import { Logo } from '../components/ui/Logo'
 import { ROLE_LABELS, ROLES } from '../constants/roles'
 import { useAuth } from '../features/auth/useAuth'
+import { SiteFooter } from '../features/privacy/components/SiteFooter'
 
 const navItems = (role) => [
   { to: '/dashboard', label: role === ROLES.SUPER_ADMIN ? 'Institutions' : role === ROLES.INSTITUTION_ADMIN ? 'My institution' : 'Home' },
@@ -29,7 +30,7 @@ export function AppLayout() {
   }
 
   return (
-    <div className="min-h-svh">
+    <div className="flex min-h-svh flex-col">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
           <Link to="/dashboard" aria-label="ResQLearn home">
@@ -64,9 +65,10 @@ export function AppLayout() {
           ))}
         </div>
       </nav>
-      <main className="mx-auto max-w-6xl px-6 py-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
         <Outlet />
       </main>
+      <SiteFooter className="bg-white" />
     </div>
   )
 }

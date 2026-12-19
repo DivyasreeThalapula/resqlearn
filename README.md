@@ -109,6 +109,9 @@ Open http://localhost:5173. In development the frontend calls `/api/...` on its 
 | `RATE_LIMIT_LOGIN_FAILURES_PER_15MIN` | no | `10` | Failed logins per 15 minutes for each IP address + email |
 | `RATE_LIMIT_REGISTER_PER_HOUR` | no | `50` | Sign-ups per hour for each IP address |
 | `LOG_LEVEL` | no | `info` (`silent` in tests) | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
+| `PUBLIC_REGISTRATION` | no | `adults_only` | `adults_only` (sign-up requires confirming 18 or over) or `closed`; see [PRIVACY.md](PRIVACY.md) |
+| `REQUIRE_GUARDIAN_CONSENT` | no | `false` | `true` blocks institution students who may be under 18 until an admin records guardian consent |
+| `DEACTIVATED_ACCOUNT_RETENTION_DAYS` | no | `365` (placeholder) | Days a deactivated account is kept before `privacy:retention` anonymises it (30–3650) |
 
 The server validates these at startup and refuses to start, listing what is wrong (names only, never values), if anything is missing or invalid.
 
@@ -147,7 +150,7 @@ If the frontend and API are ever deployed on **different sites** (e.g. `app.verc
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
 | GET | `/api/health` | – | Liveness check |
-| POST | `/api/auth/register` | – | Create a student account |
+| POST | `/api/auth/register` | – | Create a student account (accepting the privacy notice and confirming 18 or over) |
 | POST | `/api/auth/login` | – | Log in; sets the `resq_token` cookie |
 | POST | `/api/auth/logout` | – | Clear the session cookie |
 | GET | `/api/auth/me` | cookie | Current user, with `mustChangePassword` and `institutionName` |
@@ -158,16 +161,20 @@ If the frontend and API are ever deployed on **different sites** (e.g. `app.verc
 
 ```http
 POST /api/auth/register
-{ "name": "Asha Rao", "email": "asha@example.com", "password": "safePass123" }
+{ "name": "Asha Rao", "email": "asha@example.com", "password": "safePass123",
+  "acceptPrivacyNotice": true, "privacyNoticeVersion": "2026-12-draft-1", "confirmAdult": true }
 ```
 
 ```json
 201 { "success": true, "message": "Account created successfully. Please log in.",
       "user": { "id": "665f…", "name": "Asha Rao", "email": "asha@example.com", "role": "student",
-                "institution": null, "isActive": true, "createdAt": "…", "updatedAt": "…" } }
+                "institution": null, "isActive": true, "mustChangePassword": false,
+                "privacy": { "noticeVersion": "2026-12-draft-1", "noticeAcceptedAt": "…", "ageGroup": "18_or_over",
+                             "guardianConsent": "not_recorded", "waitingForGuardianConsent": false },
+                "createdAt": "…", "updatedAt": "…" } }
 ```
 
-Password rules: at least 8 characters, with at least one letter (in any script: English, Hindi, Telugu, …) and one number. The maximum is **72 bytes**, because bcrypt ignores everything after that. The limit is measured in UTF-8 bytes, not characters: emoji and many non-English letters use 2–4 bytes each. Longer passwords are rejected at registration, never silently truncated, and a login attempt longer than 72 bytes always fails. Emails are trimmed and lower-cased. Unknown fields such as `role`, `institution` or `isActive` are **rejected** (400).
+Password rules: at least 8 characters, with at least one letter (in any script: English, Hindi, Telugu, …) and one number. The maximum is **72 bytes**, because bcrypt ignores everything after that. The limit is measured in UTF-8 bytes, not characters: emoji and many non-English letters use 2–4 bytes each. Longer passwords are rejected at registration, never silently truncated, and a login attempt longer than 72 bytes always fails. Emails are trimmed and lower-cased. Unknown fields such as `role`, `institution` or `isActive` are **rejected** (400). Sign-up also needs `acceptPrivacyNotice: true`, the current `privacyNoticeVersion` (an older one answers `409` with code `PRIVACY_NOTICE_CHANGED`) and `confirmAdult: true`; with `PUBLIC_REGISTRATION=closed` it answers `403` with code `REGISTRATION_CLOSED` (see [PRIVACY.md](PRIVACY.md)).
 
 **Login**
 
@@ -254,6 +261,10 @@ All of this is enforced by the API. The frontend only hides what a role can't us
 | GET / POST | `/api/institutions/:id/students` | super admin, own admin | List / add students |
 | PATCH | `/api/institutions/:id/students/:userId` | super admin, own admin | Update `{ name, email, isActive }` |
 | GET | `/api/users` | super admin | All users: `?page&limit&search&status&role&institution` |
+| GET | `/api/institutions/:id/{admins\|teachers\|students}/:userId/export` | same as updating that member | Download that person's data as JSON |
+| POST | `/api/institutions/:id/{admins\|teachers\|students}/:userId/anonymise` | same as updating that member | Delete their personal data `{ confirmEmail }`; irreversible |
+| PUT | `/api/institutions/:id/students/:userId/consent` | super admin, own admin | `{ ageGroup, guardianConsent, reference? }` |
+| GET / POST | `/api/users/:id/export`, `/api/users/:id/anonymise` | super admin | The same for any account, including public learners (super admins can't be anonymised) |
 
 Lists return `{ success, institutions | users, pagination: { page, limit, total, totalPages } }`. Single records return `{ success, institution }` or `{ success, user }`.
 
@@ -493,6 +504,21 @@ These answers keep other records private:
 | PUT | `/api/quiz-attempts/:attemptId/answers` | owner | Save one answer |
 | POST | `/api/quiz-attempts/:attemptId/submit` | owner | Submit and get the result |
 
+## Privacy, consent and data deletion
+
+> The notice and the privacy settings are **drafts awaiting review by a privacy adviser**; nothing here is a claim of legal compliance. See [PRIVACY.md](PRIVACY.md) for the details and the list of open decisions.
+
+- **Privacy notice.** At `/privacy`, linked from sign-up and every page footer. Each acceptance records the user, notice version and time (`ConsentRecord`). Users who haven't accepted the current version see it before anything else.
+- **Age and consent.** Public sign-up requires confirming you are 18 or over (or is closed). Students added by an institution start with an unknown age. Admins record their age group and parent/guardian consent; with `REQUIRE_GUARDIAN_CONSENT=true`, students without it can't use the app.
+- **Export and delete.** People download their own data from their profile. Admins export or delete (anonymise) a member's data; anonymised quiz results remain only as statistics.
+- **Retention.** Deactivated accounts are anonymised after `DEACTIVATED_ACCOUNT_RETENTION_DAYS` by `npm run privacy:retention --prefix server -- --apply` (a dry run without `--apply`).
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| GET | `/api/privacy/notice` | – | Current notice version and status, and the public registration mode |
+| POST | `/api/privacy/notice/accept` | cookie | `{ "version": "…" }` records acceptance of the current notice |
+| GET | `/api/privacy/my-data` | cookie | Download your own data as JSON |
+
 ## Scripts
 
 Run from the project root:
@@ -510,6 +536,7 @@ Run from the project root:
 | `npm run create-super-admin --prefix server` | Create a super admin (asks for the password without showing it) |
 | `npm run reset-super-admin-password --prefix server` | Reset a super admin's password and end its sessions |
 | `npm run db:indexes --prefix server` | Create any missing database indexes (never drops any); runs on every deploy |
+| `npm run privacy:retention --prefix server` | List deactivated accounts past the retention period; `-- --apply` anonymises them |
 
 ## Testing
 

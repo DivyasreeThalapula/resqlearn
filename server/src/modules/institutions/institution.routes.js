@@ -12,7 +12,9 @@ import {
 import ApiError from "../../utils/ApiError.js";
 import { idParamsSchema } from "../../utils/queryParams.js";
 import * as institutions from "./institution.controller.js";
-import { createMember, listMembers, resetPassword, updateMember } from "./members.controller.js";
+import { createMember, findMember, listMembers, resetPassword, updateMember } from "./members.controller.js";
+import { anonymisePerson, exportPerson, updateStudentConsent } from "../privacy/privacy.controller.js";
+import { anonymiseSchema, studentConsentSchema } from "../privacy/privacy.schemas.js";
 import { loadAccessibleInstitution, requireActiveInstitution } from "./institution.middleware.js";
 import {
   createInstitutionSchema,
@@ -85,7 +87,27 @@ const createInstitutionRouter = () => {
       validateParams(memberParamsSchema),
       resetPassword(role)
     );
+
+    // Privacy: export one person's data, or delete their personal data
+    // (anonymise). Same permissions as editing them, inside this institution only.
+    one.get(`/${path}/:userId/export`, allowed, validateParams(memberParamsSchema), exportPerson(findMember(role)));
+    one.post(
+      `/${path}/:userId/anonymise`,
+      allowed,
+      validateParams(memberParamsSchema),
+      validateBody(anonymiseSchema),
+      anonymisePerson(findMember(role))
+    );
   }
+
+  // A student's age group and parent or guardian consent.
+  one.put(
+    "/students/:userId/consent",
+    authorize(SUPER_ADMIN, INSTITUTION_ADMIN),
+    validateParams(memberParamsSchema),
+    validateBody(studentConsentSchema),
+    updateStudentConsent(findMember(STUDENT))
+  );
 
   return router;
 };

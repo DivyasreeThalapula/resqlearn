@@ -16,6 +16,10 @@ const LABELS = {
  * loadAccessibleInstitution), never from the request body or query.
  */
 
+/** Loads the member named in the URL, in this institution and with this role, or throws 404. */
+export const findMember = (role) => (req) =>
+  findInstitutionMember(req.institution._id, role, req.validated.params.userId);
+
 export const createMember = (role) => async (req, res) => {
   // An admin chose this password, so the member must replace it at first login.
   const user = await createUserAccount({

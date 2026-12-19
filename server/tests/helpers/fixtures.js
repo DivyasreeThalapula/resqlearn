@@ -3,9 +3,17 @@ import Institution from "../../src/modules/institutions/institution.model.js";
 import User from "../../src/modules/users/user.model.js";
 import { signAccessToken } from "../../src/modules/auth/auth.tokens.js";
 import { hashPassword } from "../../src/utils/password.js";
+import { PRIVACY_NOTICE_VERSION } from "../../src/modules/privacy/privacy.constants.js";
 import { authCookieHeader } from "./http.js";
 
 export const TEST_PASSWORD = "safePass123";
+
+/** What public sign-up needs besides name, email and password (issue #4). */
+export const REGISTRATION_CONSENT = Object.freeze({
+  acceptPrivacyNotice: true,
+  privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+  confirmAdult: true,
+});
 
 let cachedHash;
 const passwordHash = async () => (cachedHash ??= await hashPassword(TEST_PASSWORD));

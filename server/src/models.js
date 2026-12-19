@@ -2,6 +2,7 @@
 // so it builds the indexes of every collection, including ones no route has
 // touched yet.
 import Institution from "./modules/institutions/institution.model.js";
+import ConsentRecord from "./modules/privacy/consentRecord.model.js";
 import LearningModule from "./modules/learning/learningModule.model.js";
 import Lesson from "./modules/learning/lesson.model.js";
 import LearningProgress from "./modules/progress/progress.model.js";
@@ -11,6 +12,7 @@ import QuizQuestion from "./modules/quizzes/quizQuestion.model.js";
 import User from "./modules/users/user.model.js";
 
 export const models = Object.freeze([
+  ConsentRecord,
   Institution,
   LearningModule,
   Lesson,

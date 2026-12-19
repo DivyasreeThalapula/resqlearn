@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { setPasswordChangeRequiredHandler, setUnauthorizedHandler } from '../../../services/apiClient'
 import { authApi } from '../api/authApi'
+import { privacyApi } from '../../privacy/api/privacyApi'
 import { AuthContext } from './AuthContext'
 
 /** Resolves to { user } or { error }; never rejects. */
@@ -83,6 +84,12 @@ export function AuthProvider({ children }) {
 
   const revokeOtherSessions = useCallback(() => authApi.revokeOtherSessions(), [])
 
+  const acceptPrivacyNotice = useCallback(async (version) => {
+    const updated = await privacyApi.acceptNotice(version)
+    setUser((current) => ({ ...current, ...updated }))
+    return updated
+  }, [])
+
   const login = useCallback(async (credentials) => {
     const loggedInUser = await authApi.login(credentials)
     setUser(loggedInUser)
@@ -111,8 +118,9 @@ export function AuthProvider({ children }) {
       retrySession,
       changePassword,
       revokeOtherSessions,
+      acceptPrivacyNotice,
     }),
-    [user, status, login, register, logout, retrySession, changePassword, revokeOtherSessions],
+    [user, status, login, register, logout, retrySession, changePassword, revokeOtherSessions, acceptPrivacyNotice],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

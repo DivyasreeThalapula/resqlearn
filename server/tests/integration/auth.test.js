@@ -8,11 +8,14 @@ import { ROLES } from "../../src/modules/users/user.roles.js";
 import { verifyPassword } from "../../src/utils/password.js";
 import { clearTestDb, startTestDb, stopTestDb } from "../helpers/db.js";
 import { authCookieHeader, findAuthCookie, startTestServer } from "../helpers/http.js";
+import { REGISTRATION_CONSENT } from "../helpers/fixtures.js";
 
 const newUser = { name: "Asha Rao", email: "asha@example.com", password: "safePass123" };
 
 let api;
-const register = (body) => api.request("POST", "/api/auth/register", { body });
+// Sign-up also needs the privacy notice and age confirmation (issue #4); these tests cover the rest.
+const withConsent = (body) => (typeof body === "string" ? body : { ...REGISTRATION_CONSENT, ...body });
+const register = (body) => api.request("POST", "/api/auth/register", { body: withConsent(body) });
 const login = (body) => api.request("POST", "/api/auth/login", { body });
 const me = (cookie) => api.request("GET", "/api/auth/me", { cookie });
 
@@ -39,7 +42,7 @@ describe("POST /api/auth/register", () => {
     assert.equal(res.status, 201);
     assert.equal(res.body.success, true);
     assert.deepEqual(Object.keys(res.body.user).sort(), [
-      "createdAt", "email", "id", "institution", "isActive", "mustChangePassword", "name", "role", "updatedAt",
+      "createdAt", "email", "id", "institution", "isActive", "mustChangePassword", "name", "privacy", "role", "updatedAt",
     ]);
     assert.equal(res.body.user.role, ROLES.STUDENT);
     assert.equal(res.body.user.mustChangePassword, false, "people who choose their own password aren't forced to change it");
@@ -274,7 +277,7 @@ describe("login rate limiting", () => {
   it("blocks repeated failed logins for an email, without blocking other users on the same network", async () => {
     const limited = await startTestServer(createApp({ rateLimits: { login: 3 } }));
     try {
-      await limited.request("POST", "/api/auth/register", { body: newUser });
+      await limited.request("POST", "/api/auth/register", { body: withConsent(newUser) });
       const attempt = (email, password = "wrongPass123") =>
         limited.request("POST", "/api/auth/login", { body: { email, password } });
 
@@ -284,7 +287,7 @@ describe("login rate limiting", () => {
       assert.equal(blocked.body.success, false);
 
       // A classmate on the same IP can still log in.
-      await limited.request("POST", "/api/auth/register", { body: { ...newUser, email: "ravi@example.com" } });
+      await limited.request("POST", "/api/auth/register", { body: withConsent({ ...newUser, email: "ravi@example.com" }) });
       assert.equal((await attempt("ravi@example.com", newUser.password)).status, 200);
     } finally {
       await limited.close();

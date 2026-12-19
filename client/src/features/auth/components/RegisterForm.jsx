@@ -3,10 +3,43 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { TextField } from '../../../components/ui/TextField'
+import { PRIVACY_NOTICE_VERSION } from '../../privacy/privacyNotice'
 import { useAuth } from '../useAuth'
 import { validateRegister } from '../validation'
 
-const INITIAL_VALUES = { name: '', email: '', password: '', confirmPassword: '' }
+const INITIAL_VALUES = {
+  name: '',
+  email: '',
+  password: '',
+  confirmPassword: '',
+  acceptPrivacyNotice: false,
+  confirmAdult: false,
+}
+
+function Checkbox({ name, checked, onChange, error, children }) {
+  const messageId = `${name}-message`
+  return (
+    <div>
+      <label className="flex items-start gap-3 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          name={name}
+          checked={checked}
+          onChange={onChange}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? messageId : undefined}
+          className="mt-0.5 size-4 shrink-0 rounded border-slate-300"
+        />
+        <span>{children}</span>
+      </label>
+      {error && (
+        <p id={messageId} className="mt-1.5 text-sm text-red-600">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
 
 export function RegisterForm() {
   const { register } = useAuth()
@@ -18,8 +51,8 @@ export function RegisterForm() {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleChange = (event) => {
-    const { name, value } = event.target
-    setValues((current) => ({ ...current, [name]: value }))
+    const { name, value, type, checked } = event.target
+    setValues((current) => ({ ...current, [name]: type === 'checkbox' ? checked : value }))
     if (errors[name]) setErrors((current) => ({ ...current, [name]: undefined }))
   }
 
@@ -35,7 +68,14 @@ export function RegisterForm() {
     try {
       // confirmPassword is checked here only; the API never receives it.
       const email = values.email.trim()
-      await register({ name: values.name.trim(), email, password: values.password })
+      await register({
+        name: values.name.trim(),
+        email,
+        password: values.password,
+        acceptPrivacyNotice: values.acceptPrivacyNotice,
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+        confirmAdult: values.confirmAdult,
+      })
       navigate('/login', { replace: true, state: { registered: true, email } })
     } catch (error) {
       if (error.status === 409) {
@@ -89,6 +129,27 @@ export function RegisterForm() {
         onChange={handleChange}
         error={errors.confirmPassword}
       />
+
+      <Checkbox
+        name="confirmAdult"
+        checked={values.confirmAdult}
+        onChange={handleChange}
+        error={errors.confirmAdult}
+      >
+        I am 18 or older. (Students under 18 are given an account by their school or college.)
+      </Checkbox>
+      <Checkbox
+        name="acceptPrivacyNotice"
+        checked={values.acceptPrivacyNotice}
+        onChange={handleChange}
+        error={errors.acceptPrivacyNotice}
+      >
+        I have read and accept the{' '}
+        <Link to="/privacy" target="_blank" rel="noopener" className="font-semibold text-brand-600 hover:text-brand-700">
+          privacy notice
+        </Link>
+        .
+      </Checkbox>
 
       <Button type="submit" className="w-full" isLoading={isSubmitting} loadingText="Creating account…">
         Create account

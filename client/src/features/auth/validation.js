@@ -37,7 +37,7 @@ export const validateLogin = ({ email, password }) =>
     password: password ? null : 'Password is required',
   })
 
-export const validateRegister = ({ name, email, password, confirmPassword }) => {
+export const validateRegister = ({ name, email, password, confirmPassword, acceptPrivacyNotice, confirmAdult }) => {
   let confirmError = null
   if (!confirmPassword) confirmError = 'Please confirm your password'
   else if (confirmPassword !== password) confirmError = 'Passwords do not match'
@@ -47,6 +47,10 @@ export const validateRegister = ({ name, email, password, confirmPassword }) => 
     email: validateEmail(email),
     password: validateNewPassword(password),
     confirmPassword: confirmError,
+    confirmAdult: confirmAdult
+      ? null
+      : 'You must be 18 or older to create your own account. Younger students are added by their school.',
+    acceptPrivacyNotice: acceptPrivacyNotice ? null : 'You must accept the privacy notice to create an account',
   })
 }
 

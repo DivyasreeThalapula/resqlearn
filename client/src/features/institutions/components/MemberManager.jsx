@@ -12,11 +12,24 @@ import { TextField } from '../../../components/ui/TextField'
 import { useApiData } from '../../../hooks/useApiData'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { institutionsApi } from '../api/institutionsApi'
+import { privacyApi } from '../../privacy/api/privacyApi'
+import { DeletePersonalDataDialog } from '../../privacy/components/DeletePersonalDataDialog'
+import { StudentConsentDialog } from '../../privacy/components/StudentConsentDialog'
+import { AGE_GROUP_OPTIONS } from '../../privacy/constants'
 import { formatDate, MEMBER_KINDS, STATUS_FILTER_OPTIONS } from '../constants'
 import { MemberForm } from './MemberForm'
 import { TemporaryPasswordDialog } from './TemporaryPasswordDialog'
 
 const PAGE_SIZE = 10
+
+const CONSENT_LABELS = { given: 'Consent given', withdrawn: 'Consent withdrawn', not_recorded: 'No consent recorded' }
+
+/** e.g. "Under 18 · Consent given". Adults need no guardian consent. */
+const consentSummary = (privacy) => {
+  const age = AGE_GROUP_OPTIONS.find((o) => o.value === privacy?.ageGroup)?.label ?? 'Age not known'
+  if (privacy?.ageGroup === '18_or_over') return age
+  return `${privacy?.ageGroup === 'unknown' ? 'Age not known' : age} · ${CONSENT_LABELS[privacy?.guardianConsent] ?? CONSENT_LABELS.not_recorded}`
+}
 
 /**
  * Lists one kind of person (admins, teachers or students) in an institution,
@@ -28,7 +41,7 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
   const [page, setPage] = useState(1)
-  // { type: 'add' | 'edit' | 'deactivate' | 'reset' | 'temporaryPassword', member?, temporaryPassword? }
+  // { type: 'add' | 'edit' | 'deactivate' | 'reset' | 'temporaryPassword' | 'consent' | 'deleteData', member?, temporaryPassword? }
   const [dialog, setDialog] = useState(null)
   const [notice, setNotice] = useState('')
   const [actionError, setActionError] = useState('')
@@ -77,6 +90,21 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
     setNotice(`${user.name}'s password was reset. They must choose a new one when they next log in.`)
     setActionError('')
     setDialog({ type: 'temporaryPassword', member: user, temporaryPassword })
+  }
+
+  const downloadData = (member) => {
+    setActionError('')
+    privacyApi.downloadMemberData(institutionId, kind, member.id).catch((err) => setActionError(err.message))
+  }
+
+  const deleteData = async (confirmEmail) => {
+    await privacyApi.anonymiseMember(institutionId, kind, dialog.member.id, confirmEmail)
+    afterChange(`${dialog.member.name}'s personal data was deleted.`)
+  }
+
+  const saveConsent = async (payload) => {
+    const updated = await privacyApi.setStudentConsent(institutionId, dialog.member.id, payload)
+    afterChange(`Consent details saved for ${updated.name}.`)
   }
 
   const activate = (member) => {
@@ -146,6 +174,9 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
                   <td className="px-4 py-3 break-all text-slate-600">{member.email}</td>
                   <td className="px-4 py-3">
                     <StatusBadge isActive={member.isActive} />
+                    {kind === 'students' && (
+                      <p className="mt-1 text-xs whitespace-nowrap text-slate-500">{consentSummary(member.privacy)}</p>
+                    )}
                   </td>
                   <td className="hidden px-4 py-3 text-slate-600 md:table-cell">{formatDate(member.createdAt)}</td>
                   <td className="px-4 py-3">
@@ -165,6 +196,32 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
                         aria-label={`Reset password for ${member.name}`}
                       >
                         Reset password
+                      </button>
+                      {kind === 'students' && (
+                        <button
+                          type="button"
+                          onClick={() => setDialog({ type: 'consent', member })}
+                          className="font-semibold text-slate-600 hover:text-slate-800"
+                          aria-label={`Age and consent for ${member.name}`}
+                        >
+                          Consent
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => downloadData(member)}
+                        className="font-semibold text-slate-600 hover:text-slate-800"
+                        aria-label={`Download ${member.name}'s data`}
+                      >
+                        Export data
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDialog({ type: 'deleteData', member })}
+                        className="font-semibold text-red-600 hover:text-red-700"
+                        aria-label={`Delete ${member.name}'s personal data`}
+                      >
+                        Delete data
                       </button>
                       {member.isActive ? (
                         <button
@@ -224,6 +281,12 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
           // Keep the temporary-password dialog that the reset opened.
           onClose={() => setDialog((current) => (current?.type === 'reset' ? null : current))}
         />
+      )}
+      {dialog?.type === 'consent' && (
+        <StudentConsentDialog member={dialog.member} onSave={saveConsent} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.type === 'deleteData' && (
+        <DeletePersonalDataDialog member={dialog.member} onConfirm={deleteData} onClose={() => setDialog(null)} />
       )}
       {dialog?.type === 'temporaryPassword' && (
         <TemporaryPasswordDialog

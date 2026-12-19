@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
@@ -6,6 +7,8 @@ import { ROLE_LABELS } from '../constants/roles'
 import { authApi } from '../features/auth/api/authApi'
 import { ChangePasswordForm } from '../features/auth/components/ChangePasswordForm'
 import { useAuth } from '../features/auth/useAuth'
+import { privacyApi } from '../features/privacy/api/privacyApi'
+import { formatDate } from '../features/institutions/constants'
 import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
@@ -38,6 +41,20 @@ export function ProfilePage() {
     { label: 'Role', value: ROLE_LABELS[user.role] ?? user.role },
     { label: 'Institution', value: user.institution ? (institutionName ?? '…') : 'None (public learner)' },
   ]
+
+  const [downloadError, setDownloadError] = useState('')
+  const [isDownloading, setIsDownloading] = useState(false)
+  const downloadMyData = async () => {
+    setDownloadError('')
+    setIsDownloading(true)
+    try {
+      await privacyApi.downloadMyData()
+    } catch (err) {
+      setDownloadError(err.message)
+    } finally {
+      setIsDownloading(false)
+    }
+  }
 
   const signOutOthers = async () => {
     await revokeOtherSessions()
@@ -82,6 +99,31 @@ export function ProfilePage() {
         <Button variant="secondary" onClick={() => setIsConfirmingSignOut(true)}>
           Sign out of all other devices
         </Button>
+      </Section>
+
+      <Section
+        title="Your data and privacy"
+        description="Download a copy of everything ResQLearn stores about you: your account, progress and quiz attempts."
+      >
+        <p className="mb-4 text-sm text-slate-600">
+          You accepted privacy notice version {user.privacy?.noticeVersion ?? '–'} on{' '}
+          {formatDate(user.privacy?.noticeAcceptedAt)}.{' '}
+          <Link to="/privacy" className="font-semibold text-brand-600 hover:text-brand-700">
+            Read the privacy notice
+          </Link>
+        </p>
+        {downloadError && (
+          <div className="mb-4">
+            <Alert variant="error">{downloadError}</Alert>
+          </div>
+        )}
+        <Button variant="secondary" onClick={downloadMyData} isLoading={isDownloading} loadingText="Preparing…">
+          Download my data
+        </Button>
+        <p className="mt-4 text-sm text-slate-600">
+          To have your personal data deleted, ask your school or college administrator
+          {user.institution ? '' : ' or contact us (see the privacy notice)'}.
+        </p>
       </Section>
 
       {isConfirmingSignOut && (

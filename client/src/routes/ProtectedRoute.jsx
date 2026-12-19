@@ -3,6 +3,8 @@ import { FullPageLoader } from '../components/ui/FullPageLoader'
 import { SessionErrorScreen } from '../features/auth/components/SessionErrorScreen'
 import { useAuth } from '../features/auth/useAuth'
 import { AccessDenied } from '../features/errors/AccessDenied'
+import { GuardianConsentPending } from '../features/privacy/components/GuardianConsentPending'
+import { isWaitingForGuardianConsent, mustAcceptNotice } from '../features/privacy/noticeStatus'
 
 /**
  * Only renders its child routes for logged-in users. Pass `roles` to restrict
@@ -26,6 +28,15 @@ export function ProtectedRoute({ roles }) {
   if (user.mustChangePassword && location.pathname !== '/change-password') {
     const from = `${location.pathname}${location.search}${location.hash}`
     return <Navigate to="/change-password" replace state={{ from }} />
+  }
+
+  // A student whose school must first record a parent's or guardian's consent.
+  if (isWaitingForGuardianConsent(user) && location.pathname !== '/change-password') return <GuardianConsentPending />
+
+  // The current privacy notice must be read and accepted once per version.
+  if (!user.mustChangePassword && mustAcceptNotice(user) && location.pathname !== '/privacy/accept') {
+    const from = `${location.pathname}${location.search}${location.hash}`
+    return <Navigate to="/privacy/accept" replace state={{ from }} />
   }
 
   // Explain instead of silently redirecting. The API enforces the same rules.

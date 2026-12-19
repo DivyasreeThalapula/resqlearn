@@ -7,7 +7,7 @@ import User from "../../src/modules/users/user.model.js";
 import { ROLES } from "../../src/modules/users/user.roles.js";
 import { verifyPassword } from "../../src/utils/password.js";
 import { clearTestDb, startTestDb, stopTestDb } from "../helpers/db.js";
-import { createTestInstitution, createTestUser } from "../helpers/fixtures.js";
+import { createTestInstitution, createTestUser, REGISTRATION_CONSENT } from "../helpers/fixtures.js";
 import { startTestServer } from "../helpers/http.js";
 
 const person = (email) => ({ name: "Meena Iyer", email, password: "safePass123" });
@@ -252,7 +252,7 @@ describe("super admins", () => {
 
 describe("Phase 1 still holds", () => {
   it("public registration still creates an unlinked student", async () => {
-    const res = await api.request("POST", "/api/auth/register", { body: person("public@example.com") });
+    const res = await api.request("POST", "/api/auth/register", { body: { ...person("public@example.com"), ...REGISTRATION_CONSENT } });
     assert.equal(res.status, 201);
     assert.equal(res.body.user.role, ROLES.STUDENT);
     assert.equal(res.body.user.institution, null);

@@ -1,3 +1,5 @@
+import { toPublicPrivacy } from "../privacy/privacy.rules.js";
+
 /**
  * The only user fields ever sent to the browser. Using an explicit allow-list
  * means a new sensitive field can never leak by accident.
@@ -11,6 +13,7 @@ export const toPublicUser = (user) => ({
   institution: user.institution ? String(user.institution._id ?? user.institution) : null,
   isActive: user.isActive,
   mustChangePassword: Boolean(user.mustChangePassword),
+  privacy: toPublicPrivacy(user),
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
 });
