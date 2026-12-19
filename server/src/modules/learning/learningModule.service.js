@@ -9,6 +9,7 @@ import { MODULE_STATUSES, SCOPES, titleKey } from "./learning.constants.js";
 import LearningModule from "./learningModule.model.js";
 import Lesson from "./lesson.model.js";
 import Quiz from "../quizzes/quiz.model.js";
+import Simulation from "../simulations/simulation.model.js";
 
 const DUPLICATE_TITLE = "A module with this title already exists for the same audience";
 
@@ -102,7 +103,7 @@ export const setModuleStatus = async (module, status, user) => {
 };
 
 /**
- * Refused while the module has quizzes. Otherwise deletes the module first,
+ * Refused while the module has quizzes or simulations. Otherwise deletes the module first,
  * so its lessons immediately become unreachable (every lesson and progress
  * route goes through the module), then cleans up.
  */
@@ -110,6 +111,11 @@ export const deleteModule = async (module) => {
   // Quizzes (and their learners' results) are never deleted as a side effect.
   if (await Quiz.exists({ learningModule: module._id })) {
     throw ApiError.conflict("This module has quizzes. Delete its quizzes first; quizzes that learners have attempted can't be deleted, so unpublish the module instead.");
+  }
+  // Simulations (and their learners' runs) likewise: deleting the module would
+  // leave them attached to nothing and hide them from learners and admins.
+  if (await Simulation.exists({ learningModule: module._id })) {
+    throw ApiError.conflict("This module has simulations. Delete its simulations first; simulations that learners have run can't be deleted, so unpublish the module instead.");
   }
   await LearningModule.deleteOne({ _id: module._id });
   await Promise.all([Lesson.deleteMany({ module: module._id }), deleteModuleProgress(module._id)]);

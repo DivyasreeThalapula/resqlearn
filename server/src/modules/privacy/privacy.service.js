@@ -7,6 +7,9 @@ import LearningProgress from "../progress/progress.model.js";
 import Quiz from "../quizzes/quiz.model.js";
 import QuizAttempt from "../quizzes/quizAttempt.model.js";
 import { ATTEMPT_STATUSES } from "../quizzes/quiz.constants.js";
+import { RUN_STATUSES } from "../simulations/simulation.constants.js";
+import Simulation from "../simulations/simulation.model.js";
+import SimulationRun from "../simulations/simulationRun.model.js";
 import User from "../users/user.model.js";
 import { ROLES } from "../users/user.roles.js";
 import ConsentRecord from "./consentRecord.model.js";
@@ -108,19 +111,22 @@ const titlesById = async (Model, ids) => {
 
 /**
  * Everything ResQLearn stores about one person, as plain JSON: account,
- * privacy choices and consent history, learning progress and quiz attempts.
- * Never includes the password hash, session counters or quiz answer keys.
+ * privacy choices and consent history, learning progress, quiz attempts and
+ * simulation runs. Never includes the password hash, session counters, quiz
+ * answer keys or simulation choice ratings.
  */
 export const exportUserData = async (user) => {
-  const [institution, consents, progress, attempts] = await Promise.all([
+  const [institution, consents, progress, attempts, runs] = await Promise.all([
     user.institution ? Institution.findById(user.institution).select("name").lean() : null,
     ConsentRecord.find({ user: user._id }).sort({ createdAt: 1 }).lean(),
     LearningProgress.find({ user: user._id }).sort({ startedAt: 1 }).lean(),
     QuizAttempt.find({ user: user._id }).sort({ startedAt: 1 }).lean(),
+    SimulationRun.find({ user: user._id }).sort({ startedAt: 1 }).lean(),
   ]);
-  const [moduleTitles, quizTitles] = await Promise.all([
+  const [moduleTitles, quizTitles, simulationTitles] = await Promise.all([
     titlesById(LearningModule, progress.map((p) => p.module)),
     titlesById(Quiz, attempts.map((a) => a.quiz)),
+    titlesById(Simulation, runs.map((r) => r.simulation)),
   ]);
 
   return {
@@ -195,6 +201,27 @@ export const exportUserData = async (user) => {
         }),
       };
     }),
+    simulationRuns: runs.map((r) => {
+      const sceneByKey = new Map((r.scenes ?? []).map((scene) => [scene.key, scene]));
+      const finished = r.status === RUN_STATUSES.COMPLETED;
+      return {
+        simulation: { id: String(r.simulation), title: simulationTitles[String(r.simulation)] ?? null },
+        runNumber: r.runNumber,
+        status: r.status,
+        startedAt: isoOrNull(r.startedAt),
+        completedAt: isoOrNull(r.completedAt),
+        // Like the learner's own view: points and outcome only once the run is finished.
+        outcome: finished ? (r.outcome ?? null) : null,
+        pointsEarned: finished ? r.pointsEarned : null,
+        maxPoints: r.maxPoints,
+        // The learner's own decisions, as text. How each choice was rated is not included.
+        steps: (r.steps ?? []).map((step) => {
+          const scene = sceneByKey.get(step.scene);
+          const choice = scene?.choices?.find((c) => String(c._id) === String(step.choice));
+          return { scene: scene?.title ?? null, choice: choice?.text ?? null, at: isoOrNull(step.at) };
+        }),
+      };
+    }),
   };
 };
 
@@ -206,8 +233,8 @@ export const exportFileName = (user) => `resqlearn-data-${user._id}.json`;
  * statistics:
  * - name and email are replaced, the password becomes unusable, every session
  *   ends, and the account can never be reactivated;
- * - unfinished quiz attempts are deleted; finished attempts and learning
- *   progress stay, now linked to "Deleted user";
+ * - unfinished quiz attempts and simulation runs are deleted; finished ones
+ *   and learning progress stay, now linked to "Deleted user";
  * - consent records stay as evidence (IDs, versions and dates only).
  * Irreversible.
  */
@@ -215,7 +242,10 @@ export const anonymiseUser = async (user, now = new Date()) => {
   if (user.anonymisedAt) throw ApiError.conflict("This account's personal data has already been deleted");
   if (user.role === ROLES.SUPER_ADMIN) throw ApiError.forbidden("Super admin accounts can't be deleted here");
 
-  await QuizAttempt.deleteMany({ user: user._id, status: ATTEMPT_STATUSES.IN_PROGRESS });
+  await Promise.all([
+    QuizAttempt.deleteMany({ user: user._id, status: ATTEMPT_STATUSES.IN_PROGRESS }),
+    SimulationRun.deleteMany({ user: user._id, status: RUN_STATUSES.IN_PROGRESS }),
+  ]);
 
   user.set({
     name: ANONYMISED_NAME,

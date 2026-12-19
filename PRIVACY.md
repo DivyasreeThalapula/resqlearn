@@ -17,6 +17,7 @@ This document describes how ResQLearn handles personal data: the privacy notice,
 | Parent/guardian consent status | `User.guardianConsent`, history in `ConsentRecord` | Same as above |
 | Learning progress | `LearningProgress` | The person; their admins (reports); super admins |
 | Quiz attempts (questions shown, answers chosen, scores, times) | `QuizAttempt` | The person; their admins; super admins |
+| Simulation runs (choices made at each scene, outcome, points, times) | `SimulationRun` | The person; their admins; super admins |
 | When the account was deactivated / anonymised | `User.deactivatedAt`, `anonymisedAt` | Admins; super admins |
 | Request logs (method, URL, status, request ID) | Hosting platform logs | Operators. No IP addresses, cookies, tokens, passwords or request bodies are logged. |
 
@@ -79,9 +80,10 @@ The export is a JSON file (`resqlearn-data-<id>.json`) containing:
 - the account (name, email, role, institution, dates);
 - privacy choices and the full consent history;
 - learning progress (module, completion and dates);
-- quiz attempts, with each question and the learner's chosen answer as text.
+- quiz attempts, with each question and the learner's chosen answer as text;
+- simulation runs: the simulation, run number, status, times, each scene and the choice made there as text, and (for finished runs) the outcome and points.
 
-It never includes the password hash, session counters, which option was correct, or other people's data. Responses are `Cache-Control: no-store` and download as attachments.
+It never includes the password hash, session counters, which quiz option was correct, how simulation choices were rated, or other people's data. Responses are `Cache-Control: no-store` and download as attachments.
 
 | Who | How |
 | --- | --- |
@@ -97,8 +99,8 @@ Anonymising, which is **irreversible**:
 
 - replaces the name with "Deleted user" and the email with `deleted-<id>@anonymised.invalid`;
 - replaces the password with a random unusable one, ends every session, and deactivates the account permanently, so it can never be reactivated, reset or exported again;
-- deletes unfinished quiz attempts;
-- **keeps** finished quiz attempts and learning progress, linked to "Deleted user", so quiz statistics and results keep their anonymised numbers. In quiz results the learner shows as "Deleted user";
+- deletes unfinished quiz attempts and unfinished simulation runs;
+- **keeps** finished quiz attempts, finished simulation runs and learning progress, linked to "Deleted user", so statistics and results keep their anonymised numbers. In quiz and simulation results the learner shows as "Deleted user";
 - removes the account from member lists and user counts;
 - **keeps** consent records (IDs, notice versions, dates and any evidence reference), as evidence that consent was given. Whether to keep them, and for how long, is an [adviser decision](#decisions-needing-an-adviser).
 
@@ -109,7 +111,7 @@ Anonymising, which is **irreversible**:
 - Nobody can delete their own account this way.
 - Teachers and students get `403`; another institution's people answer `404`.
 
-Anonymised quiz attempts still contain the answers chosen and the institution. Combined with a small class, this could still point to a person. So the result is *de-identified*, not guaranteed to be anonymous under every legal definition. The adviser should confirm that this is enough.
+Anonymised quiz attempts and simulation runs still contain the answers and choices made, and the institution. Combined with a small class, this could still point to a person. So the result is *de-identified*, not guaranteed to be anonymous under every legal definition. The adviser should confirm that this is enough.
 
 ## Retention of deactivated accounts
 
@@ -144,7 +146,7 @@ These are open. The app's current behaviour is in the second column.
 | 6 | Should the API (not only the web app) refuse users who haven't accepted the current notice? | Web app only |
 | 7 | Retention period for deactivated accounts, and how often it is applied | 365 days, applied by hand |
 | 8 | Is keeping consent records after deletion right, and for how long? | Kept indefinitely |
-| 9 | Is de-identification (keeping answers and the institution on quiz attempts) enough? | Kept for statistics |
+| 9 | Is de-identification (keeping answers, choices and the institution on quiz attempts and simulation runs) enough? | Kept for statistics |
 | 10 | How long logs and backups may hold personal data | Hosting/Atlas defaults |
 | 11 | Can a person request deletion directly, and how fast must it happen? | Through their institution or the platform admins |
 

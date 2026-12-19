@@ -6,7 +6,7 @@
 
 ResQLearn is a disaster preparedness and response education platform for schools and colleges. Students learn about disasters, practise emergency decision-making through interactive simulations, and institutions track and improve their preparedness.
 
-> **Status:** Phase 4 (quiz management) is complete. Simulations are not built yet; see the [roadmap](#roadmap).
+> **Status:** Phase 4 (quiz management) is complete. For simulations, the backend (models, publish rules and API) is built; the editor, player and starter content follow; see the [roadmap](#roadmap).
 
 ## Tech stack
 
@@ -55,7 +55,7 @@ ResQLearn/
 │   │   │   ├── learning/           # LearningModule + Lesson models, access rules, services, routes
 │   │   │   ├── progress/           # LearningProgress model, calculation, routes
 │   │   │   ├── quizzes/            # Quiz, QuizQuestion, QuizAttempt models, grading, services, routes
-│   │   │   └── simulations/        # later phase
+│   │   │   └── simulations/        # Simulation, SimulationRun models, scenario rules, services, routes
 │   │   └── utils/                  # ApiError, password, institutionScope, pagination, queryParams,
 │   │                               # transaction, mediaUrls (safe image/video links), schemaHelpers
 │   ├── scripts/createSuperAdmin.js # creates the first super admin (no API for this)
@@ -390,7 +390,7 @@ Each lesson belongs to one module and has a title, an optional short description
 | POST | `/api/modules` | super admin, institution admin | Create (as a draft). Super admins send `scope` (and `institution` when `scope` is `institution`) |
 | GET | `/api/modules/:id` | anyone who can see it | Details, with `lessonCount` and `canManage` |
 | PATCH | `/api/modules/:id` | managers | Update title, description, category, difficulty, duration, thumbnail, objectives |
-| DELETE | `/api/modules/:id` | managers | Delete the module, its lessons and all progress in it. Refused (409) while the module has quizzes |
+| DELETE | `/api/modules/:id` | managers | Delete the module, its lessons and all progress in it. Refused (409) while the module has quizzes or simulations |
 | PATCH | `/api/modules/:id/status` | managers | `{ "status": "published" }` or `{ "status": "draft" }` |
 | GET | `/api/modules/:id/lessons` | anyone who can see it | Lesson summaries in order |
 | POST | `/api/modules/:id/lessons` | managers | Add a lesson at the end |
@@ -504,6 +504,69 @@ These answers keep other records private:
 | PUT | `/api/quiz-attempts/:attemptId/answers` | owner | Save one answer |
 | POST | `/api/quiz-attempts/:attemptId/submit` | owner | Submit and get the result |
 
+## Simulations
+
+A simulation is a branching emergency scenario attached to a learning module. Learners read a scene, pick an action, get feedback and reach an ending that is **safe**, **partial** or **unsafe**. It follows the quiz design: ownership copied from the module, draft and publish, a frozen copy per run, and every step decided on the server.
+
+### Models
+
+| Model | Key fields |
+| --- | --- |
+| `Simulation` | `title`, `description`, `learningModule`, `scope`, `institution`, `status` (`draft`/`published`), `maxRuns` (default 3), `startScene`, `scenes`, `sceneCount`, `createdBy`, `updatedBy`. Titles are unique within a module |
+| Scene (inside `Simulation`) | `key` (e.g. `"start"`), `type` (`decision` or `ending`), `title`, `text`. **Decision:** `choices`, each with an ID, `text`, `nextScene` (a scene key), `feedback`, `safetyRating` (`safe`/`partial`/`unsafe`) and `points` (whole number, 0–100). **Ending:** `outcome` (`safe`/`partial`/`unsafe`) and `debrief` |
+| `SimulationRun` | `simulation`, `user`, `institution` (the learner's, at start), `runNumber`, `status` (`in_progress`, `completed`), a frozen copy of the scenes, `currentScene`, `steps`, `revision`, `pointsEarned`, `maxPoints`, `outcome`, `startedAt`, `completedAt` |
+
+**Ownership comes from the module**, exactly as for quizzes: the server copies `scope` and `institution` from the learning module, and learners see a simulation only when both it **and** its module are published and visible to them. Managers are the people who may manage the module (`canManageModule`).
+
+### Decisions
+
+- **D1: forward only.** Scenarios can't loop. A choice may never lead back to a scene already on its path.
+- **D2: outcome and points, no pass or fail.** A run ends with an outcome (set by the ending reached), the points earned and the best possible points for that scenario (`maxPoints`).
+
+### Authoring and publishing
+
+The scenario is saved as one piece with `PUT /api/simulations/:id/scenes` (draft only). A draft may be unfinished. What `GET …/scenes` returns can be sent back as is: a choice that includes the `id` it was given keeps that ID, so it keeps one identity across edits. A choice without an `id`, or with an ID that isn't one of this simulation's choices, gets a new ID, and the same ID on two choices is refused (400). A learning module that has simulations can't be deleted (409), so simulations and their runs are never left without a module. **Publishing is refused (409)** unless:
+
+- there is a start scene that is a decision, and at least one ending;
+- every decision has **2–4 choices**, and each choice leads to a scene that exists;
+- every ending has an outcome and a debrief, and no choices;
+- there are **no loops**;
+- every scene **can be reached** from the start (so every path ends in an ending).
+
+The 409 lists every problem in `details`, and each message names its scene, for example `Scene "The stairwell": needs 2–4 choices (it has 1)`. A published scenario can't be edited: move it back to draft first. Runs already started keep their own frozen copy, so editing a scenario never changes a run in progress or a finished one. While a simulation is a draft, learners can't continue a run; they continue once it is published again.
+
+### Running a simulation
+
+1. **Start:** `POST /api/simulations/:id/runs`. A learner has **one unfinished run** per simulation: starting again continues it. Once `maxRuns` runs are used, starting is refused (409).
+2. **Read:** a run in progress shows **only the current scene** (title, text, the text of each choice) and the **steps already taken** (scene, choice, feedback). Unvisited scenes, links between scenes, safety ratings and points stay hidden until the run is finished.
+3. **Choose:** `POST /api/simulation-runs/:runId/choices` with `{ "choiceId": "…", "revision": 0 }` and nothing else. The server looks the choice up in the run's frozen copy and moves on.
+4. **Finish:** reaching an ending completes the run. The result shows the ending, the debrief, the outcome, the points, and each choice's safety rating.
+
+### Security
+
+- **Only a choice ID and a revision are accepted.** Points, ratings, the next scene and the outcome are never taken from the client; extra fields are refused (400).
+- **Rejected steps:** a choice that isn't in the current scene (400); a step after the end (409); an old or invented revision, which includes double submissions (409).
+- **Atomic writes:** the step is saved with one conditional update that only matches the run while it is in progress, on the same revision and on the same scene. Two identical requests at the same moment apply **once**, and the second gets 409. Two simultaneous "start" clicks create one run.
+- **Ratings stay private:** the scenario (with ratings and links) is available only to managers. Runs are private: learners see their own, institution admins those of their institution's learners, super admins all.
+
+### Endpoints
+
+| Method | Path | Who | Description |
+| --- | --- | --- | --- |
+| GET | `/api/simulations` | anyone logged in | Visible simulations: `?page&limit&search&module&scope&status`. Learners also get `myRuns` (used, remaining, run in progress) |
+| POST | `/api/simulations` | super admin, institution admin | `{ learningModule, title, description?, maxRuns? }` (draft) |
+| GET | `/api/simulations/:id` | anyone who can see it | Details (`canManage`, and `hasRuns` for managers). Never includes scenes |
+| PATCH | `/api/simulations/:id` | managers | Title, description, `maxRuns` |
+| DELETE | `/api/simulations/:id` | managers | Only without runs |
+| PATCH | `/api/simulations/:id/status` | managers | `{ "status": "published" \| "draft" }`. Publishing runs the checks above |
+| GET / PUT | `/api/simulations/:id/scenes` | managers | Read / replace the scenario: `{ startScene, scenes: [...] }` (PUT only while draft). Choices may include the `id` from GET to keep it |
+| POST | `/api/simulations/:id/runs` | students, teachers | Start or continue a run |
+| GET | `/api/simulations/:id/runs` | students, teachers | Your runs of this simulation |
+| GET | `/api/simulations/:id/results` | super admin, institution admin | Runs you may see, with learner name and email |
+| GET | `/api/simulation-runs` | students, teachers | Your run history: `?page&limit&simulation` |
+| GET | `/api/simulation-runs/:runId` | owner, their institution's admin, super admin | In progress: the current scene and past steps. Finished: full result |
+| POST | `/api/simulation-runs/:runId/choices` | owner | `{ choiceId, revision }`: take one step |
+
 ## Privacy, consent and data deletion
 
 > The notice and the privacy settings are **drafts awaiting review by a privacy adviser**; nothing here is a claim of legal compliance. See [PRIVACY.md](PRIVACY.md) for the details and the list of open decisions.
@@ -586,7 +649,7 @@ Render deploys a commit only after these checks pass. Whether `main` requires a 
 2. **Institution & user management** ✅: institutions, admin provisioning, teachers and students, dashboards
 3. **Learning modules** ✅: global and institution modules, lessons, learner experience, progress tracking
 4. **Quizzes** ✅: global and institution quizzes, timed attempts, server-side scoring, results and history
-5. **Simulations**: branching emergency decision scenarios
+5. **Simulations** (backend ✅, editor, player and starter content next): branching emergency decision scenarios
 6. **Progress & dashboards**
 7. **Institution tools**: drills and preparedness checklists
 8. **Quality & deployment**: frontend tests, logging, production configuration

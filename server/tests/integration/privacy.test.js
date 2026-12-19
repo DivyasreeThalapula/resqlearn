@@ -12,6 +12,7 @@ import {
 import { anonymiseUser, findRetentionCandidates } from "../../src/modules/privacy/privacy.service.js";
 import LearningProgress from "../../src/modules/progress/progress.model.js";
 import QuizAttempt from "../../src/modules/quizzes/quizAttempt.model.js";
+import SimulationRun from "../../src/modules/simulations/simulationRun.model.js";
 import User from "../../src/modules/users/user.model.js";
 import { ROLES } from "../../src/modules/users/user.roles.js";
 import { clearTestDb, startTestDb, stopTestDb } from "../helpers/db.js";
@@ -236,6 +237,73 @@ describe("exporting one person's data", () => {
     // The super admin route covers anyone, including public learners.
     assert.equal((await call("GET", `/api/users/${student.user._id}/export`, superAdmin.cookie)).status, 200);
     assert.equal((await call("GET", `/api/users/${student.user._id}/export`, admin.cookie)).status, 403);
+  });
+});
+
+// A run of a two-scene simulation, stored directly (the simulation API is tested elsewhere).
+const CHOICE_SAFE = "665f1c2b9a1d4e0012345621";
+const CHOICE_UNSAFE = "665f1c2b9a1d4e0012345622";
+const simulationRun = (user, institution, { status, runNumber }) => ({
+  simulation: "665f1c2b9a1d4e0012345697",
+  user,
+  institution,
+  runNumber,
+  status,
+  startScene: "start",
+  currentScene: status === "completed" ? "end" : "start",
+  scenes: [
+    {
+      key: "start", type: "decision", title: "Smoke in the corridor", text: "The alarm rings.",
+      choices: [
+        { _id: CHOICE_SAFE, text: "Crawl to the stairs", nextScene: "end", feedback: "Staying low helps.", safetyRating: "safe", points: 10 },
+        { _id: CHOICE_UNSAFE, text: "Take the lift", nextScene: "end", feedback: "Lifts can stop.", safetyRating: "unsafe", points: 0 },
+      ],
+    },
+    { key: "end", type: "ending", title: "Outside", text: "You are outside.", outcome: "safe", debrief: "Well done." },
+  ],
+  steps: status === "completed" ? [{ scene: "start", choice: CHOICE_SAFE, points: 10, at: new Date() }] : [],
+  revision: status === "completed" ? 1 : 0,
+  pointsEarned: status === "completed" ? 10 : 0,
+  maxPoints: 10,
+  ...(status === "completed" && { outcome: "safe", completedAt: new Date() }),
+  startedAt: new Date(),
+});
+
+describe("simulation runs in privacy requests", () => {
+  let school, admin, student;
+
+  beforeEach(async () => {
+    school = await createTestInstitution();
+    admin = await createTestUser(ROLES.INSTITUTION_ADMIN, { institution: school._id });
+    student = await createTestUser(ROLES.STUDENT, { institution: school._id, email: "ravi@example.com" });
+    await SimulationRun.create(simulationRun(student.user._id, school._id, { status: "completed", runNumber: 1 }));
+    await SimulationRun.create(simulationRun(student.user._id, school._id, { status: "in_progress", runNumber: 2 }));
+  });
+
+  it("the export includes the learner's runs and choices, but not how choices were rated", async () => {
+    const res = await call("GET", "/api/privacy/my-data", student.cookie);
+    assert.equal(res.status, 200, res.text);
+    const [finished, unfinished] = res.body.simulationRuns;
+    assert.equal(res.body.simulationRuns.length, 2);
+    assert.deepEqual(
+      [finished.runNumber, finished.status, finished.outcome, finished.pointsEarned, finished.maxPoints],
+      [1, "completed", "safe", 10, 10]
+    );
+    assert.deepEqual(finished.steps.map(({ scene, choice }) => ({ scene, choice })), [{ scene: "Smoke in the corridor", choice: "Crawl to the stairs" }]);
+    assert.deepEqual([unfinished.status, unfinished.outcome, unfinished.pointsEarned, unfinished.steps], ["in_progress", null, null, []]);
+    for (const hidden of ["safetyRating", "Take the lift", "nextScene"]) assert.equal(res.text.includes(hidden), false, hidden);
+
+    const byAdmin = await call("GET", `/api/institutions/${school._id}/students/${student.user._id}/export`, admin.cookie);
+    assert.equal(byAdmin.body.simulationRuns.length, 2);
+  });
+
+  it("anonymising deletes unfinished runs and keeps finished ones for statistics", async () => {
+    const res = await call("POST", `/api/institutions/${school._id}/students/${student.user._id}/anonymise`, admin.cookie, {
+      confirmEmail: "ravi@example.com",
+    });
+    assert.equal(res.status, 200, res.text);
+    const left = await SimulationRun.find({ user: student.user._id }).lean();
+    assert.deepEqual(left.map((r) => [r.runNumber, r.status]), [[1, "completed"]]);
   });
 });
 

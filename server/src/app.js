@@ -18,6 +18,7 @@ import createLearningRouter from "./modules/learning/learning.routes.js";
 import createPrivacyRouter from "./modules/privacy/privacy.routes.js";
 import createProgressRouter from "./modules/progress/progress.routes.js";
 import { createQuizAttemptRouter, createQuizRouter } from "./modules/quizzes/quiz.routes.js";
+import { createSimulationRouter, createSimulationRunRouter } from "./modules/simulations/simulation.routes.js";
 import createUserRouter from "./modules/users/user.routes.js";
 
 // The production build of the web app (npm run build).
@@ -117,6 +118,8 @@ const createApp = ({
   app.use("/api/progress", createProgressRouter());
   app.use("/api/quizzes", createQuizRouter());
   app.use("/api/quiz-attempts", createQuizAttemptRouter());
+  app.use("/api/simulations", createSimulationRouter());
+  app.use("/api/simulation-runs", createSimulationRunRouter());
 
   if (clientDist) {
     const clientHandler = createClientHandler(clientDist);

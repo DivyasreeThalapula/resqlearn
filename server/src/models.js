@@ -9,6 +9,8 @@ import LearningProgress from "./modules/progress/progress.model.js";
 import Quiz from "./modules/quizzes/quiz.model.js";
 import QuizAttempt from "./modules/quizzes/quizAttempt.model.js";
 import QuizQuestion from "./modules/quizzes/quizQuestion.model.js";
+import Simulation from "./modules/simulations/simulation.model.js";
+import SimulationRun from "./modules/simulations/simulationRun.model.js";
 import User from "./modules/users/user.model.js";
 
 export const models = Object.freeze([
@@ -20,5 +22,7 @@ export const models = Object.freeze([
   Quiz,
   QuizAttempt,
   QuizQuestion,
+  Simulation,
+  SimulationRun,
   User,
 ]);
