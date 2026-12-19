@@ -1,0 +1,84 @@
+# Continuous integration: every push and pull request is linted, built and
+# tested. Uses no secrets: the server tests run against an in-memory MongoDB.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Where mongodb-memory-server keeps the MongoDB binary, so it can be cached.
+  MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.cache/mongodb-binaries
+
+jobs:
+  test:
+    name: Lint, build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Cache the MongoDB test binary
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.MONGOMS_DOWNLOAD_DIR }}
+          key: mongodb-binary-${{ runner.os }}-${{ hashFiles('server/package-lock.json') }}
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm ci --prefix server
+          npm ci --prefix client
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build the web app
+        run: npm run build
+
+      - name: Server tests (unit and integration)
+        run: npm run test:server
+
+      - name: Client tests
+        run: npm run test:client
+
+  audit:
+    name: Dependency audit (production, high and critical)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      # Reads the lockfiles only; no install needed. Fails on high or critical
+      # advisories in packages that ship to production.
+      - name: npm audit (root)
+        if: ${{ !cancelled() }}
+        run: npm audit --omit=dev --audit-level=high
+      - name: npm audit (server)
+        if: ${{ !cancelled() }}
+        run: npm audit --omit=dev --audit-level=high --prefix server
+      - name: npm audit (client)
+        if: ${{ !cancelled() }}
+        run: npm audit --omit=dev --audit-level=high --prefix client

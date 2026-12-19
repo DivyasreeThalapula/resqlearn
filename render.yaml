@@ -1,0 +1,86 @@
+# Render Blueprint for ResQLearn. See DEPLOYMENT.md for the full guide.
+#
+# One web service serves both the built web app and the API (/api) on one
+# HTTPS domain. Two copies are defined:
+#   resqlearn          production, deploys the main branch
+#   resqlearn-staging  staging, deploys the staging branch, with its own database
+#
+# Node.js comes from .nvmrc (22). Secrets marked `sync: false` are entered in
+# the Render Dashboard when the Blueprint is first applied; they are never
+# stored in this file.
+
+services:
+  - type: web
+    name: resqlearn
+    runtime: node
+    plan: free # Free instances sleep after 15 idle minutes; choose a paid type for a pilot.
+    region: singapore # Cannot be changed after the service is created.
+    branch: main
+    # Deploy only after the GitHub checks (CI) on the commit have passed.
+    autoDeployTrigger: checksPass
+    # Build the web app (its build tools are devDependencies, so --include=dev
+    # is needed while NODE_ENV=production), install the API without dev tools,
+    # then build any missing database indexes. If any step fails the deploy is
+    # cancelled and the current version keeps running.
+    buildCommand: >-
+      npm ci --prefix client --include=dev &&
+      npm run build --prefix client &&
+      npm ci --prefix server --omit=dev &&
+      npm run db:indexes --prefix server
+    startCommand: npm start --prefix server
+    # The server listens only after connecting to MongoDB, so a passing health
+    # check means the new version can reach the database.
+    healthCheckPath: /api/health
+    buildFilter:
+      ignoredPaths:
+        - docs/**
+        - "**/*.md"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false # Production Atlas connection string (database name resqlearn)
+      - key: JWT_SECRET
+        generateValue: true
+      # CLIENT_URL is optional here: when unset, the server uses Render's
+      # RENDER_EXTERNAL_URL. Set it once a custom domain is added.
+      - key: COOKIE_SAME_SITE
+        value: lax
+      # Proxies between the visitor and the app. Verify on staging before
+      # changing it (DEPLOYMENT.md, "TRUST_PROXY").
+      - key: TRUST_PROXY
+        value: "1"
+      - key: LOG_LEVEL
+        value: info
+
+  - type: web
+    name: resqlearn-staging
+    runtime: node
+    plan: free
+    region: singapore
+    branch: staging
+    autoDeployTrigger: checksPass
+    buildCommand: >-
+      npm ci --prefix client --include=dev &&
+      npm run build --prefix client &&
+      npm ci --prefix server --omit=dev &&
+      npm run db:indexes --prefix server
+    startCommand: npm start --prefix server
+    healthCheckPath: /api/health
+    buildFilter:
+      ignoredPaths:
+        - docs/**
+        - "**/*.md"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false # A SEPARATE staging database (e.g. resqlearn-staging), never production's
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SAME_SITE
+        value: lax
+      - key: TRUST_PROXY
+        value: "1"
+      - key: LOG_LEVEL
+        value: debug

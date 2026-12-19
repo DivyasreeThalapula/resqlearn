@@ -44,7 +44,8 @@ const createAuthenticate =
       return next(ApiError.unauthorized("Your session is no longer valid. Please log in again."));
     }
 
-    const tokenVersion = payload.ver ?? 0;
+    // Only a missing claim means version 0 (old tokens); `ver: null` is invalid.
+    const tokenVersion = payload.ver === undefined ? 0 : payload.ver;
     if (!Number.isInteger(tokenVersion) || tokenVersion !== (user.tokenVersion ?? 0)) {
       clearAuthCookie(res);
       return next(ApiError.unauthorized("Your session has ended. Please log in again."));

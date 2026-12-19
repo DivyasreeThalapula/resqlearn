@@ -40,7 +40,9 @@ const shutdown = async (reason, exitCode = 0) => {
 };
 
 const start = async () => {
-  await connectDB(config.mongoUri);
+  // In production indexes are built during deployment (npm run db:indexes),
+  // not by Mongoose on first use.
+  await connectDB(config.mongoUri, { autoIndex: !config.isProduction });
 
   server = http.createServer(createApp());
 

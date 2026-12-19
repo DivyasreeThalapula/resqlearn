@@ -38,7 +38,13 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
 });
 
-const parsed = envSchema.safeParse(process.env);
+// On Render, RENDER_EXTERNAL_URL is the service's public https://….onrender.com
+// address. It is used as CLIENT_URL when CLIENT_URL is not set (the web app is
+// served by this server, so they are the same origin).
+const rawEnv = { ...process.env };
+if (!rawEnv.CLIENT_URL && rawEnv.RENDER_EXTERNAL_URL) rawEnv.CLIENT_URL = rawEnv.RENDER_EXTERNAL_URL;
+
+const parsed = envSchema.safeParse(rawEnv);
 
 if (!parsed.success) {
   // Only variable names and rule messages are printed — never the values.
