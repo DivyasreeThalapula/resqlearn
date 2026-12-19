@@ -3,6 +3,7 @@ import { ROLES } from '../constants/roles'
 import { AppLayout } from '../layouts/AppLayout'
 import { RouteErrorPage } from '../features/errors/RouteErrorPage'
 import { AuthLayout } from '../layouts/AuthLayout'
+import { AcceptPrivacyNoticePage } from '../pages/AcceptPrivacyNoticePage'
 import { ChangePasswordPage } from '../pages/ChangePasswordPage'
 import { CreateInstitutionPage } from '../pages/CreateInstitutionPage'
 import { DashboardPage } from '../pages/DashboardPage'
@@ -21,6 +22,7 @@ import { QuizResultsPage } from '../pages/QuizResultsPage'
 import { QuizzesPage } from '../pages/QuizzesPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
+import { PrivacyNoticePage } from '../pages/PrivacyNoticePage'
 import { ProfilePage } from '../pages/ProfilePage'
 import { RegisterPage } from '../pages/RegisterPage'
 import { ProtectedRoute } from '../routes/ProtectedRoute'
@@ -33,6 +35,8 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorPage />,
     children: [
       { path: '/', element: <Navigate to="/dashboard" replace /> },
+      // Public, signed in or not: linked from sign-up and every page footer.
+      { path: '/privacy', element: <PrivacyNoticePage /> },
       {
         element: <PublicOnlyRoute />,
         children: [
@@ -51,7 +55,10 @@ export const router = createBrowserRouter([
           {
             // Focused screen for accounts whose password was set by an administrator.
             element: <AuthLayout />,
-            children: [{ path: '/change-password', element: <ChangePasswordPage /> }],
+            children: [
+              { path: '/change-password', element: <ChangePasswordPage /> },
+              { path: '/privacy/accept', element: <AcceptPrivacyNoticePage /> },
+            ],
           },
           {
             element: <AppLayout />,

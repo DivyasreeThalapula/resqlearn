@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { createAccountSchema, emailField, newPasswordField } from "../users/user.schemas.js";
+import { emailField, newPasswordField } from "../users/user.schemas.js";
 
-// Public sign-up: name, email and password only. Unknown fields such as
-// `role`, `institution` or `isActive` are rejected (see createAccountSchema).
-export const registerSchema = createAccountSchema;
+// Public sign-up: name, email, password, accepting the privacy notice and
+// confirming age (see privacy.schemas.js). Unknown fields such as `role`,
+// `institution` or `isActive` are rejected.
+export { registerSchema } from "../privacy/privacy.schemas.js";
 
 export const loginSchema = z
   .object({

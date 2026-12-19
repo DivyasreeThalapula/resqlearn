@@ -70,6 +70,9 @@ Every variable the server reads is validated at startup. If one is missing or in
 | `RATE_LIMIT_LOGIN_FAILURES_PER_15MIN` | optional | `10` | Per IP address + email. |
 | `RATE_LIMIT_REGISTER_PER_HOUR` | optional | `50` | Per IP address. |
 | `LOG_LEVEL` | `render.yaml` | `info` (staging `debug`) | `fatal` … `trace`, or `silent`. |
+| `PUBLIC_REGISTRATION` | optional | `adults_only` | Or `closed`. Pending the privacy adviser; see [PRIVACY.md](PRIVACY.md). |
+| `REQUIRE_GUARDIAN_CONSENT` | optional | `false` | `true` blocks institution students without recorded guardian consent. Pending the adviser. |
+| `DEACTIVATED_ACCOUNT_RETENTION_DAYS` | optional | `365` | Placeholder until a retention period is agreed. |
 
 Render also sets `RENDER_EXTERNAL_URL` (the service's `https://…onrender.com` address), which the server uses for `CLIENT_URL` when that is not set.
 
@@ -209,6 +212,15 @@ Whether `main` requires a passing CI run is up to the team. To require it:
 3. Require status checks to pass, and select **Lint, build and test** and **Dependency audit (production, high and critical)**.
 
 Do the same for `staging` if you like.
+
+## Privacy jobs
+
+Deactivated accounts are anonymised after `DEACTIVATED_ACCOUNT_RETENTION_DAYS` by `npm run privacy:retention --prefix server`. Free instances have no scheduled jobs, so run it by hand against production with `MONGODB_URI` set as in [Creating the first super admin](#creating-the-first-super-admin):
+
+1. Run it without options first: this is a dry run that lists account IDs.
+2. Run it again with `-- --apply`.
+
+Once, after deploying issue #4, run it with `-- --start-undated`, so accounts deactivated earlier start their retention period. See [PRIVACY.md](PRIVACY.md#retention-of-deactivated-accounts).
 
 ## Troubleshooting
 

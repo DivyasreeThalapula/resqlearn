@@ -15,6 +15,7 @@ import errorHandler from "./middleware/errorHandler.js";
 import createAuthRouter from "./modules/auth/auth.routes.js";
 import createInstitutionRouter from "./modules/institutions/institution.routes.js";
 import createLearningRouter from "./modules/learning/learning.routes.js";
+import createPrivacyRouter from "./modules/privacy/privacy.routes.js";
 import createProgressRouter from "./modules/progress/progress.routes.js";
 import { createQuizAttemptRouter, createQuizRouter } from "./modules/quizzes/quiz.routes.js";
 import createUserRouter from "./modules/users/user.routes.js";
@@ -42,12 +43,14 @@ const contentSecurityPolicy = {
  * `options.clientDist` is the folder of the built web app to serve; by default
  * client/dist in production and nothing otherwise (Vite serves it in development).
  * `options.checkReadiness` lets tests replace the database check of /api/ready.
+ * `options.publicRegistration` lets tests override PUBLIC_REGISTRATION.
  */
 const createApp = ({
   rateLimits = {},
   logger = defaultLogger,
   clientDist = config.isProduction ? DEFAULT_CLIENT_DIST : null,
   checkReadiness = isDatabaseReady,
+  publicRegistration,
 } = {}) => {
   const app = express();
 
@@ -102,8 +105,11 @@ const createApp = ({
       loginLimit: rateLimits.login,
       registerLimit: rateLimits.register,
       passwordChangeLimit: rateLimits.passwordChange,
+      ...(publicRegistration && { publicRegistration }),
     })
   );
+
+  app.use("/api/privacy", createPrivacyRouter());
 
   app.use("/api/institutions", createInstitutionRouter());
   app.use("/api/users", createUserRouter());

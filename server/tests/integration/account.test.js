@@ -8,7 +8,7 @@ import { ROLES } from "../../src/modules/users/user.roles.js";
 import { resetSuperAdminPassword } from "../../src/modules/auth/account.service.js";
 import { verifyPassword } from "../../src/utils/password.js";
 import { clearTestDb, startTestDb, stopTestDb } from "../helpers/db.js";
-import { createTestInstitution, createTestUser, TEST_PASSWORD } from "../helpers/fixtures.js";
+import { createTestInstitution, createTestUser, REGISTRATION_CONSENT, TEST_PASSWORD } from "../helpers/fixtures.js";
 import { authCookieHeader, findAuthCookie, startTestServer } from "../helpers/http.js";
 import { TEST_JWT_SECRET } from "../helpers/testEnv.js";
 
@@ -276,7 +276,7 @@ describe("choosing your own password at first login", () => {
 
   it("public sign-ups choose their own password, so they aren't flagged", async () => {
     const res = await api.request("POST", "/api/auth/register", {
-      body: { name: "Asha Rao", email: "asha@example.com", password: "safePass123" },
+      body: { name: "Asha Rao", email: "asha@example.com", password: "safePass123", ...REGISTRATION_CONSENT },
     });
     assert.equal(res.body.user.mustChangePassword, false);
     const cookie = await loginAs({ email: "asha@example.com" }, "safePass123");

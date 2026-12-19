@@ -116,7 +116,11 @@ const addCount = (counts, isActive, count) => {
 export const getPlatformStats = async () => {
   const [institutionGroups, userGroups] = await Promise.all([
     Institution.aggregate([{ $group: { _id: "$isActive", count: { $sum: 1 } } }]),
-    User.aggregate([{ $group: { _id: { role: "$role", isActive: "$isActive" }, count: { $sum: 1 } } }]),
+    // Accounts whose personal data was deleted are no longer counted as users.
+    User.aggregate([
+      { $match: { anonymisedAt: null } },
+      { $group: { _id: { role: "$role", isActive: "$isActive" }, count: { $sum: 1 } } },
+    ]),
   ]);
 
   const institutions = emptyCounts();
@@ -134,7 +138,7 @@ export const getPlatformStats = async () => {
 /** User numbers for one institution, by role and status. */
 export const getInstitutionStats = async (institutionId) => {
   const groups = await User.aggregate([
-    { $match: { institution: institutionId } },
+    { $match: { institution: institutionId, anonymisedAt: null } },
     { $group: { _id: { role: "$role", isActive: "$isActive" }, count: { $sum: 1 } } },
   ]);
 

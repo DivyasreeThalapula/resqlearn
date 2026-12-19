@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom'
+import { Link, Outlet } from 'react-router-dom'
 import { Logo } from '../components/ui/Logo'
 
 const HIGHLIGHTS = [
@@ -32,7 +32,12 @@ export function AuthLayout() {
             ))}
           </ul>
         </div>
-        <p className="relative text-sm text-brand-200">© {new Date().getFullYear()} ResQLearn</p>
+        <p className="relative text-sm text-brand-200">
+          © {new Date().getFullYear()} ResQLearn ·{' '}
+          <Link to="/privacy" className="font-semibold text-white underline-offset-2 hover:underline">
+            Privacy notice
+          </Link>
+        </p>
       </aside>
 
       <main className="flex flex-1 items-center justify-center px-6 py-12">
@@ -42,6 +47,12 @@ export function AuthLayout() {
             <p className="mt-2 text-sm font-medium text-slate-500">Learn. Prepare. Respond.</p>
           </div>
           <Outlet />
+          {/* The side panel (with its link) is hidden on small screens. */}
+          <p className="mt-10 text-center text-sm lg:hidden">
+            <Link to="/privacy" className="font-semibold text-brand-600 hover:text-brand-700">
+              Privacy notice
+            </Link>
+          </p>
         </div>
       </main>
     </div>

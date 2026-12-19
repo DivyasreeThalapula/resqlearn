@@ -8,7 +8,7 @@ import { createLogger } from "../../src/config/logger.js";
 import Institution from "../../src/modules/institutions/institution.model.js";
 import { ROLES } from "../../src/modules/users/user.roles.js";
 import { clearTestDb, startTestDb, stopTestDb } from "../helpers/db.js";
-import { createTestInstitution, createTestUser, TEST_PASSWORD } from "../helpers/fixtures.js";
+import { createTestInstitution, createTestUser, REGISTRATION_CONSENT, TEST_PASSWORD } from "../helpers/fixtures.js";
 import { authCookieHeader, findAuthCookie, startTestServer } from "../helpers/http.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -123,7 +123,7 @@ describe("logs", () => {
     const api = await startApp({ logger: logs.logger, rateLimits: { api: 1_000, login: 1_000, register: 1_000 } });
 
     const registered = await api.request("POST", "/api/auth/register", {
-      body: { name: "Asha Rao", email: "asha@example.com", password: "registerPass111" },
+      body: { name: "Asha Rao", email: "asha@example.com", password: "registerPass111", ...REGISTRATION_CONSENT },
     });
     assert.equal(registered.status, 201);
     const login = await api.request("POST", "/api/auth/login", {

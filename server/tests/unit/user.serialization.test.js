@@ -13,7 +13,10 @@ describe("user serialisation never exposes the password hash", () => {
   it("toPublicUser returns only the allow-listed fields", () => {
     const publicUser = toPublicUser(makeUser());
     assert.deepEqual(Object.keys(publicUser).sort(), [
-      "createdAt", "email", "id", "institution", "isActive", "mustChangePassword", "name", "role", "updatedAt",
+      "createdAt", "email", "id", "institution", "isActive", "mustChangePassword", "name", "privacy", "role", "updatedAt",
+    ]);
+    assert.deepEqual(Object.keys(publicUser.privacy).sort(), [
+      "ageGroup", "guardianConsent", "noticeAcceptedAt", "noticeVersion", "waitingForGuardianConsent",
     ]);
     assert.equal("tokenVersion" in publicUser, false);
     assert.equal(JSON.stringify(publicUser).includes("$2b$"), false);

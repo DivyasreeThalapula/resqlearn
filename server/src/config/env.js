@@ -36,6 +36,18 @@ const envSchema = z.object({
   RATE_LIMIT_REGISTER_PER_HOUR: z.coerce.number().int().min(1).default(50),
   // fatal | error | warn | info | debug | trace | silent. Tests default to silent.
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
+  // Privacy (see PRIVACY.md). These defaults are placeholders until a privacy
+  // adviser confirms them.
+  // Who may create their own account: adults_only (confirm 18 or over) | closed.
+  PUBLIC_REGISTRATION: z.enum(["adults_only", "closed"]).default("adults_only"),
+  // Days a deactivated account is kept before `npm run privacy:retention` anonymises it.
+  DEACTIVATED_ACCOUNT_RETENTION_DAYS: z.coerce.number().int().min(30).max(3650).default(365),
+  // true: students under 18 (or of unknown age) in an institution can't use the
+  // app until an admin records their parent's or guardian's consent.
+  REQUIRE_GUARDIAN_CONSENT: z
+    .enum(["true", "false"], { error: "must be true or false" })
+    .default("false")
+    .transform((value) => value === "true"),
 });
 
 // On Render, RENDER_EXTERNAL_URL is the service's public https://….onrender.com
@@ -76,6 +88,11 @@ const config = Object.freeze({
   jwtSecret: env.JWT_SECRET,
   trustProxy: env.TRUST_PROXY,
   logLevel: env.LOG_LEVEL ?? (env.NODE_ENV === "test" ? "silent" : "info"),
+  privacy: Object.freeze({
+    publicRegistration: env.PUBLIC_REGISTRATION,
+    retentionDays: env.DEACTIVATED_ACCOUNT_RETENTION_DAYS,
+    requireGuardianConsent: env.REQUIRE_GUARDIAN_CONSENT,
+  }),
   rateLimits: Object.freeze({
     user: env.RATE_LIMIT_USER_PER_15MIN,
     anonymous: env.RATE_LIMIT_ANON_PER_15MIN,
