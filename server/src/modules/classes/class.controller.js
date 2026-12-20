@@ -2,7 +2,7 @@ import { getCsvTemplate } from "./class.csv.js";
 import * as classService from "./class.service.js";
 
 export const createClass = async (req, res) => {
-  const cls = await classService.createClass(req.institution._id, req.validated.body);
+  const cls = await classService.createClass(req.institution._id, req.body);
   res.status(201).json({ success: true, data: cls });
 };
 
@@ -28,7 +28,7 @@ export const updateClass = async (req, res) => {
   const cls = await classService.updateClass(
     req.institution._id,
     req.validated.params.classId,
-    req.validated.body
+    req.body
   );
   res.status(200).json({ success: true, data: cls });
 };
@@ -45,7 +45,7 @@ export const moveStudent = async (req, res) => {
   const result = await classService.moveStudent(
     req.institution._id,
     req.validated.params.classId,
-    req.validated.body
+    req.body
   );
   res.status(200).json({ success: true, data: result });
 };
@@ -59,12 +59,12 @@ export const downloadCsvTemplate = (req, res) => {
 };
 
 export const previewCsvImport = async (req, res) => {
-  const result = await classService.previewCsvImport(req.institution._id, req.validated.body.csv);
+  const result = await classService.previewCsvImport(req.institution._id, req.body.csv);
   res.status(200).json({ success: true, data: result });
 };
 
 export const commitCsvImport = async (req, res) => {
-  const result = await classService.commitCsvImport(req.institution._id, req.validated.body.csv);
+  const result = await classService.commitCsvImport(req.institution._id, req.body.csv);
   res.status(201).json({ success: true, data: result });
 };
 
@@ -75,13 +75,13 @@ export const createJoinCode = async (req, res) => {
     req.institution._id,
     req.validated.params.classId,
     req.user._id,
-    req.validated.body
+    req.body
   );
   res.status(201).json({ success: true, data: joinCode });
 };
 
 export const joinWithCode = async (req, res) => {
-  const request = await classService.requestToJoinWithCode(req.user, req.validated.body.code);
+  const request = await classService.requestToJoinWithCode(req.user, req.body.code);
   res.status(201).json({ success: true, data: request });
 };
 

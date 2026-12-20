@@ -117,8 +117,11 @@ const createApp = ({
 
   app.use("/api/privacy", createPrivacyRouter());
 
-  app.use("/api/institutions", createInstitutionRouter());
+  // Classes first: the institutions router's `/:id` (admins only) also matches
+  // `/:id/classes/...` as a prefix and would refuse teachers before the class
+  // router, which lets teachers read their own classes, is reached.
   app.use("/api/institutions/:id/classes", createInstitutionClassRouter());
+  app.use("/api/institutions", createInstitutionRouter());
   app.use("/api/classes", createClassJoinRouter({ joinLimit: rateLimits.joinCode }));
 
   app.use("/api/users", createUserRouter());

@@ -85,6 +85,8 @@ describe("classes: create, read, update, archive", () => {
     const other = await h.createClass(adminA, schoolA, { name: "Other", teachers: [String(teacherA2.user._id)] });
 
     const list = await h.call("GET", h.base(schoolA), teacherA.cookie);
+    console.log(list.status, list.text);
+    console.log("TEACHER LIST RESPONSE:", list.status, list.text);
     assert.deepEqual(list.body.data.map((c) => c.name), ["Mine"]);
     assert.equal((await h.call("GET", `${h.base(schoolA)}/${mine._id}`, teacherA.cookie)).status, 200);
     assert.equal((await h.call("GET", `${h.base(schoolA)}/${other._id}`, teacherA.cookie)).status, 404);
@@ -194,9 +196,12 @@ describe("CSV import", () => {
 
   it("D4: refuses a class name used by two active classes in different academic years", async () => {
     await h.createClass(adminA, schoolA, { name: "Grade 8A", academicYear: "2027-2028" });
-    const res = await h.importCsv(adminA, schoolA, csvOf("Aarav Sharma,aarav@school.edu,student,Grade 8A"));
-    assert.equal(res.status, 400);
-    assert.match(JSON.stringify(res.body), /More than one active class/);
+    const csv = csvOf("Aarav Sharma,aarav@school.edu,student,Grade 8A");
+    // The preview names the problem on the row; importing is refused and writes nothing.
+    const preview = await h.importCsv(adminA, schoolA, csv, "/import/preview");
+    assert.equal(preview.status, 200, preview.text);
+    assert.match(preview.body.data.errors[0].messages[0], /More than one active class is called "Grade 8A"/);
+    assert.equal((await h.importCsv(adminA, schoolA, csv)).status, 400);
     assert.equal(await User.countDocuments({ email: "aarav@school.edu" }), 0);
   });
 
