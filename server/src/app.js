@@ -14,6 +14,11 @@ import { createClientHandler } from "./middleware/serveClient.js";
 import errorHandler from "./middleware/errorHandler.js";
 import createAuthRouter from "./modules/auth/auth.routes.js";
 import createInstitutionRouter from "./modules/institutions/institution.routes.js";
+import {
+  createClassJoinRouter,
+  createInstitutionClassRouter,
+} from "./modules/classes/class.routes.js";
+
 import createLearningRouter from "./modules/learning/learning.routes.js";
 import createPrivacyRouter from "./modules/privacy/privacy.routes.js";
 import createProgressRouter from "./modules/progress/progress.routes.js";
@@ -112,7 +117,13 @@ const createApp = ({
 
   app.use("/api/privacy", createPrivacyRouter());
 
+  // Classes first: the institutions router's `/:id` (admins only) also matches
+  // `/:id/classes/...` as a prefix and would refuse teachers before the class
+  // router, which lets teachers read their own classes, is reached.
+  app.use("/api/institutions/:id/classes", createInstitutionClassRouter());
   app.use("/api/institutions", createInstitutionRouter());
+  app.use("/api/classes", createClassJoinRouter({ joinLimit: rateLimits.joinCode }));
+
   app.use("/api/users", createUserRouter());
   app.use("/api/modules", createLearningRouter());
   app.use("/api/progress", createProgressRouter());
