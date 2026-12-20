@@ -12,6 +12,10 @@ import QuizQuestion from "./modules/quizzes/quizQuestion.model.js";
 import Simulation from "./modules/simulations/simulation.model.js";
 import SimulationRun from "./modules/simulations/simulationRun.model.js";
 import User from "./modules/users/user.model.js";
+import Class from "./modules/classes/class.model.js";
+import JoinCode from "./modules/classes/joinCode.model.js";
+import JoinRequest from "./modules/classes/joinRequest.model.js";
+
 
 export const models = Object.freeze([
   ConsentRecord,
