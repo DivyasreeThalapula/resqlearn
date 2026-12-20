@@ -90,7 +90,7 @@ export const parseCsvText = (csvText) => {
  * Validates every row against existing users and this institution's active classes.
  * Returns `{ validRows, errors }` without writing anything to the database.
  */
-export const validateCsvRows = ({ rows, existingEmails, classByName }) => {
+export const validateCsvRows = ({ rows, existingEmails, classByName, ambiguousClassNames = new Set() }) => {
   const seenEmails = new Set();
   const validRows = [];
   const errors = [];
@@ -117,6 +117,10 @@ export const validateCsvRows = ({ rows, existingEmails, classByName }) => {
     const matchedClass = classByName.get(row.className.toLowerCase());
     if (!row.className || !matchedClass) {
       rowErrors.push(`Unknown class "${row.className}" in this institution.`);
+    } else if (ambiguousClassNames.has(row.className.toLowerCase())) {
+      rowErrors.push(
+        `More than one active class is called "${row.className}" (different academic years). Rename or archive one, then import again.`
+      );
     }
 
     if (row.email) seenEmails.add(row.email);

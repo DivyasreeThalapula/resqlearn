@@ -29,4 +29,7 @@ export const models = Object.freeze([
   Simulation,
   SimulationRun,
   User,
+  Class,
+  JoinCode,
+  JoinRequest,
 ]);

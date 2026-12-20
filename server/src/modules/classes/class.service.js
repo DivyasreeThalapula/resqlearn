@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
 import bcrypt from "bcrypt";
 import mongoose from "mongoose";
+import { logger } from "../../config/logger.js";
 import ApiError from "../../utils/ApiError.js";
+import { supportsTransactions, withTransaction } from "../../utils/transaction.js";
 import User from "../users/user.model.js";
 import { ROLES } from "../users/user.roles.js";
 import Class from "./class.model.js";
@@ -14,6 +16,28 @@ const BCRYPT_ROUNDS = 10;
 
 const generateTempPassword = () => `${crypto.randomBytes(6).toString("base64url")}A1!`;
 const generateJoinCodeString = () => crypto.randomBytes(4).toString("hex").toUpperCase();
+
+/**
+ * Runs `work(session, onUndo)` so that either all of its writes are saved or
+ * none are. With transactions (replica set / Atlas) it runs in one, and
+ * `onUndo` is unused. On a standalone MongoDB it runs without one, and every
+ * write registers its undo step with `onUndo`; if anything fails, the undo
+ * steps run in reverse order. Same approach as createInstitution.
+ */
+const runAtomically = async (work) => {
+  if (await supportsTransactions()) return withTransaction((session) => work(session, () => {}));
+
+  logger.warn("MongoDB transactions unavailable; applying class changes with rollback on failure");
+  const undoSteps = [];
+  try {
+    return await work(null, (step) => undoSteps.push(step));
+  } catch (error) {
+    for (const step of undoSteps.reverse()) {
+      await step().catch((undoError) => logger.error({ err: undoError }, "Could not undo part of a failed class change"));
+    }
+    throw error;
+  }
+};
 
 /** Verify that all given user IDs exist in this institution with the expected role. */
 const assertInstitutionUsers = async (institutionId, userIds, role, label) => {
@@ -34,7 +58,8 @@ const assertStudentAcademicYearAvailable = async (
   institutionId,
   academicYear,
   studentIds,
-  excludeClassId = null
+  excludeClassId = null,
+  session = null
 ) => {
   if (!studentIds || studentIds.length === 0) return;
   const filter = {
@@ -45,7 +70,7 @@ const assertStudentAcademicYearAvailable = async (
   };
   if (excludeClassId) filter._id = { $ne: excludeClassId };
 
-  const conflict = await Class.findOne(filter).select("name academicYear students");
+  const conflict = await Class.findOne(filter).select("name academicYear students").session(session);
   if (conflict) {
     throw ApiError.conflict(
       `A student is already enrolled in active class "${conflict.name}" for ${conflict.academicYear}.`
@@ -113,12 +138,19 @@ export const updateClass = async (institutionId, classId, data) => {
   if (data.name !== undefined) cls.name = data.name;
   if (data.gradeOrYear !== undefined) cls.gradeOrYear = data.gradeOrYear;
   if (data.academicYear !== undefined) cls.academicYear = data.academicYear;
+  const wasActive = cls.status === CLASS_STATUSES.ACTIVE;
   if (data.status === CLASS_STATUSES.ARCHIVED && cls.status !== CLASS_STATUSES.ARCHIVED) {
     cls.status = CLASS_STATUSES.ARCHIVED;
     cls.archivedAt = new Date();
   } else if (data.status === CLASS_STATUSES.ACTIVE) {
     cls.status = CLASS_STATUSES.ACTIVE;
     cls.archivedAt = null;
+  }
+
+  // D4: reactivating a class, or moving an active class to another academic
+  // year, must not put any of its students in two active classes that year.
+  if (cls.status === CLASS_STATUSES.ACTIVE && (!wasActive || cls.isModified("academicYear"))) {
+    await assertStudentAcademicYearAvailable(institutionId, cls.academicYear, cls.students, cls._id);
   }
 
   try {
@@ -188,8 +220,17 @@ const loadCsvValidationContext = async (institutionId, rows) => {
   ]);
 
   const existingEmails = new Set(existingUsers.map((u) => u.email.toLowerCase()));
-  const classByName = new Map(classes.map((c) => [c.name.toLowerCase(), c]));
-  return { existingEmails, classByName };
+  // Class names are unique per academic year, so two active classes can share
+  // a name. The CSV names a class only, so such a name is refused rather than
+  // guessing the year (which could put a student in the wrong year's class).
+  const classByName = new Map();
+  const ambiguousClassNames = new Set();
+  for (const c of classes) {
+    const key = c.name.toLowerCase();
+    if (classByName.has(key)) ambiguousClassNames.add(key);
+    else classByName.set(key, c);
+  }
+  return { existingEmails, classByName, ambiguousClassNames };
 };
 
 export const previewCsvImport = async (institutionId, csvText) => {
@@ -198,11 +239,9 @@ export const previewCsvImport = async (institutionId, csvText) => {
     throw ApiError.badRequest(parsed.error);
   }
 
-  const { existingEmails, classByName } = await loadCsvValidationContext(institutionId, parsed.rows);
   const { validRows, errors } = validateCsvRows({
     rows: parsed.rows,
-    existingEmails,
-    classByName,
+    ...(await loadCsvValidationContext(institutionId, parsed.rows)),
   });
 
   return {
@@ -226,11 +265,9 @@ export const commitCsvImport = async (institutionId, csvText) => {
     throw ApiError.badRequest(parsed.error);
   }
 
-  const { existingEmails, classByName } = await loadCsvValidationContext(institutionId, parsed.rows);
   const { validRows, errors } = validateCsvRows({
     rows: parsed.rows,
-    existingEmails,
-    classByName,
+    ...(await loadCsvValidationContext(institutionId, parsed.rows)),
   });
 
   // All-or-nothing: reject the entire batch if any row has an error.
@@ -247,45 +284,80 @@ export const commitCsvImport = async (institutionId, csvText) => {
     })
   );
 
-  // Use a session when supported (replica set / Atlas); fall back cleanly on standalone test DB.
-  const createdUsers = [];
-  const classUpdates = new Map();
+  // D4 needs no extra check here: every row creates a NEW account, each email
+  // appears once, so each new student joins exactly one active class.
+  //
+  // All-or-nothing on the database too: every account and class change is saved
+  // in one transaction (or undone on a standalone MongoDB). A failure part-way,
+  // such as an email taken or a class archived meanwhile, leaves nothing behind.
+  const createdUsers = await runAtomically(async (session, onUndo) => {
+    const created = [];
+    const classUpdates = new Map();
 
-  for (const { row, temporaryPassword, hashedPassword } of prepared) {
-    const userDoc = await User.create({
-      name: row.name,
-      email: row.email,
-      password: hashedPassword,
-      role: row.role,
-      institution: institutionId,
-      mustChangePassword: true,
-    });
+    for (const { row, temporaryPassword, hashedPassword } of prepared) {
+      let userDoc;
+      try {
+        [userDoc] = await User.create(
+          [
+            {
+              name: row.name,
+              email: row.email,
+              password: hashedPassword,
+              role: row.role,
+              institution: institutionId,
+              mustChangePassword: true,
+            },
+          ],
+          { session }
+        );
+      } catch (err) {
+        if (err?.code === 11000) {
+          throw ApiError.conflict(`Email "${row.email}" was registered while importing. Nothing was imported.`);
+        }
+        throw err;
+      }
+      onUndo(() => User.deleteOne({ _id: userDoc._id }));
 
-    const cId = String(row.classDoc._id);
-    if (!classUpdates.has(cId)) classUpdates.set(cId, { teachers: [], students: [] });
-    if (row.role === ROLES.TEACHER) classUpdates.get(cId).teachers.push(userDoc._id);
-    else classUpdates.get(cId).students.push(userDoc._id);
+      const cId = String(row.classDoc._id);
+      if (!classUpdates.has(cId)) classUpdates.set(cId, { teachers: [], students: [] });
+      if (row.role === ROLES.TEACHER) classUpdates.get(cId).teachers.push(userDoc._id);
+      else classUpdates.get(cId).students.push(userDoc._id);
 
-    createdUsers.push({
-      id: userDoc._id,
-      name: row.name,
-      email: row.email,
-      role: row.role,
-      className: row.classDoc.name,
-      temporaryPassword,
-    });
-  }
+      created.push({
+        id: userDoc._id,
+        name: row.name,
+        email: row.email,
+        role: row.role,
+        className: row.classDoc.name,
+        temporaryPassword,
+      });
+    }
 
-  await Promise.all(
-    [...classUpdates.entries()].map(([classId, members]) =>
-      Class.findByIdAndUpdate(classId, {
-        $addToSet: {
-          ...(members.teachers.length ? { teachers: { $each: members.teachers } } : {}),
-          ...(members.students.length ? { students: { $each: members.students } } : {}),
+    // One at a time: operations in a transaction must not run in parallel.
+    for (const [classId, members] of classUpdates) {
+      const result = await Class.updateOne(
+        { _id: classId, institution: institutionId, status: CLASS_STATUSES.ACTIVE },
+        {
+          $addToSet: {
+            ...(members.teachers.length ? { teachers: { $each: members.teachers } } : {}),
+            ...(members.students.length ? { students: { $each: members.students } } : {}),
+          },
         },
-      })
-    )
-  );
+        { session }
+      );
+      if (result.matchedCount !== 1) {
+        throw ApiError.conflict("A class in this file was archived or removed while importing. Nothing was imported.");
+      }
+      onUndo(() =>
+        Class.updateOne(
+          { _id: classId },
+          { $pull: { teachers: { $in: members.teachers }, students: { $in: members.students } } }
+        )
+      );
+    }
+
+    return created;
+  });
 
   return {
     importedCount: createdUsers.length,
@@ -324,7 +396,11 @@ export const createJoinCode = async (institutionId, classId, createdBy, { expire
 export const requestToJoinWithCode = async (user, rawCode) => {
   const code = rawCode.trim().toUpperCase();
   const joinCode = await JoinCode.findOne({ code, isActive: true });
-  if (!joinCode) throw ApiError.notFound("Invalid or inactive join code.");
+  // A student who already belongs to another institution can't use this one's
+  // codes (approval would move them between institutions). Answered like an
+  // unknown code, so codes can't be used to probe other institutions.
+  const otherInstitution = user.institution && String(user.institution) !== String(joinCode?.institution);
+  if (!joinCode || otherInstitution) throw ApiError.notFound("Invalid or inactive join code.");
 
   if (joinCode.expiresAt <= new Date()) {
     throw ApiError.conflict("This join code has expired.");
@@ -370,39 +446,107 @@ export const listJoinRequests = async (institutionId, query = {}) => {
     .sort({ createdAt: -1 });
 };
 
+/** Why a join code can't be used right now (it was refused by the atomic update below). */
+const joinCodeUnavailable = async (joinCodeId, now, session) => {
+  const joinCode = await JoinCode.findById(joinCodeId).session(session);
+  if (!joinCode || !joinCode.isActive) return ApiError.conflict("This join code is no longer active.");
+  if (joinCode.expiresAt <= now) return ApiError.conflict("This join code has expired.");
+  return ApiError.conflict("This join code has reached its maximum number of uses.");
+};
+
+/**
+ * Approves a pending request. Every rule is checked at the moment of approval,
+ * not only when the learner asked: the request is still pending, the class is
+ * still active, D4 holds, and the join code is still active, NOT EXPIRED and
+ * has a use left.
+ *
+ * Concurrency:
+ *  - the request moves out of "pending" with one conditional update, so it
+ *    can only be approved once;
+ *  - a use of the join code is taken with one conditional update
+ *    (active, unexpired, usedCount < maxUses), so concurrent approvals can
+ *    never exceed maxUses;
+ *  - everything runs in one transaction (or is undone on a standalone
+ *    MongoDB), so a failure never leaves a half-approved request. In a
+ *    transaction, two approvals touching the same learner or code conflict
+ *    and are retried, so the D4 and usage checks see each other's result.
+ */
 export const approveJoinRequest = async (institutionId, requestId, reviewerId) => {
+  // Clear answers before writing anything.
   const request = await JoinRequest.findOne({ _id: requestId, institution: institutionId });
   if (!request) throw ApiError.notFound("Join request not found");
   if (request.status !== JOIN_REQUEST_STATUSES.PENDING) {
     throw ApiError.conflict(`Join request is already ${request.status}.`);
   }
 
-  const [joinCode, cls] = await Promise.all([
-    JoinCode.findById(request.joinCode),
-    Class.findOne({ _id: request.class, institution: institutionId }),
-  ]);
-  if (!cls || cls.status !== CLASS_STATUSES.ACTIVE) {
-    throw ApiError.conflict("Target class is no longer active.");
-  }
-  if (!joinCode || !joinCode.isActive || joinCode.usedCount >= joinCode.maxUses) {
-    throw ApiError.conflict("Join code is no longer valid or has reached its usage limit.");
-  }
+  return runAtomically(async (session, onUndo) => {
+    const now = new Date();
 
-  // Enforce D4 (one active class per academic year per student).
-  await assertStudentAcademicYearAvailable(institutionId, cls.academicYear, [request.user], cls._id);
+    // 1. Claim the request: only one approval can move it out of "pending".
+    const approved = await JoinRequest.findOneAndUpdate(
+      { _id: request._id, institution: institutionId, status: JOIN_REQUEST_STATUSES.PENDING },
+      { $set: { status: JOIN_REQUEST_STATUSES.APPROVED, reviewedBy: reviewerId, reviewedAt: now } },
+      { session, returnDocument: "after" }
+    );
+    if (!approved) throw ApiError.conflict("This join request has already been reviewed.");
+    onUndo(() =>
+      JoinRequest.updateOne(
+        { _id: approved._id, status: JOIN_REQUEST_STATUSES.APPROVED, reviewedAt: now },
+        { $set: { status: JOIN_REQUEST_STATUSES.PENDING, reviewedBy: null, reviewedAt: null } }
+      )
+    );
 
-  // Add learner to class and attach institution if not set.
-  // Existing progress, quiz attempts, and simulation runs stay completely untouched!
-  await Promise.all([
-    Class.findByIdAndUpdate(cls._id, { $addToSet: { students: request.user } }),
-    User.findByIdAndUpdate(request.user, { institution: institutionId }),
-    JoinCode.findByIdAndUpdate(joinCode._id, { $inc: { usedCount: 1 } }),
-  ]);
+    // 2. The class must still be active, and D4 must hold.
+    const cls = await Class.findOne({
+      _id: approved.class,
+      institution: institutionId,
+      status: CLASS_STATUSES.ACTIVE,
+    }).session(session);
+    if (!cls) throw ApiError.conflict("Target class is no longer active.");
+    await assertStudentAcademicYearAvailable(institutionId, cls.academicYear, [approved.user], cls._id, session);
 
-  request.status = JOIN_REQUEST_STATUSES.APPROVED;
-  request.reviewedBy = reviewerId;
-  request.reviewedAt = new Date();
-  await request.save();
+    // 3. Use one place on the join code, only if it is active, unexpired and has a use left.
+    const joinCode = await JoinCode.findOneAndUpdate(
+      {
+        _id: approved.joinCode,
+        institution: institutionId,
+        isActive: true,
+        expiresAt: { $gt: now },
+        $expr: { $lt: ["$usedCount", "$maxUses"] },
+      },
+      { $inc: { usedCount: 1 } },
+      { session, returnDocument: "after" }
+    );
+    if (!joinCode) throw await joinCodeUnavailable(approved.joinCode, now, session);
+    onUndo(() => JoinCode.updateOne({ _id: joinCode._id, usedCount: { $gt: 0 } }, { $inc: { usedCount: -1 } }));
 
-  return request;
+    // 4. The learner joins this institution (public learners). An account that
+    //    changed meanwhile, or belongs to another institution, is refused.
+    const learner = await User.findOneAndUpdate(
+      {
+        _id: approved.user,
+        role: ROLES.STUDENT,
+        isActive: true,
+        anonymisedAt: null,
+        $or: [{ institution: null }, { institution: institutionId }],
+      },
+      { $set: { institution: institutionId } },
+      { session, returnDocument: "before" }
+    );
+    if (!learner) throw ApiError.conflict("This learner can no longer join this class.");
+    if (learner.institution == null) {
+      onUndo(() => User.updateOne({ _id: learner._id, institution: institutionId }, { $set: { institution: null } }));
+    }
+
+    // 5. Add them to the class, if it is still active.
+    // Existing progress, quiz attempts, and simulation runs stay completely untouched.
+    const added = await Class.updateOne(
+      { _id: cls._id, status: CLASS_STATUSES.ACTIVE },
+      { $addToSet: { students: approved.user } },
+      { session }
+    );
+    if (added.matchedCount !== 1) throw ApiError.conflict("Target class is no longer active.");
+
+    return approved;
+  });
 };

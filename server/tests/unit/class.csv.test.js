@@ -46,6 +46,18 @@ describe("class CSV helpers", () => {
 
   });
 
+  it("refuses a class name shared by two active classes instead of guessing the academic year (D4)", () => {
+    const parsed = parseCsvText("name,email,role,class\nAarav,aarav@school.edu,student,grade 8a\n");
+    const { validRows, errors } = validateCsvRows({
+      rows: parsed.rows,
+      existingEmails: new Set(),
+      classByName: new Map([["grade 8a", { _id: "c1", name: "Grade 8A" }]]),
+      ambiguousClassNames: new Set(["grade 8a"]),
+    });
+    assert.equal(validRows.length, 0);
+    assert.match(errors[0].messages[0], /More than one active class is called "grade 8a"/);
+  });
+
   it("builds a downloadable temporary password CSV", () => {
     const out = buildTempPasswordCsv([
       {
