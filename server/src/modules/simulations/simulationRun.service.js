@@ -111,13 +111,67 @@ export const listMyRuns = async (user, { page, limit, simulation }) => {
   return { items, pagination, titles: await simulationTitles(items.map((r) => r.simulation)) };
 };
 
+/**
+ * Computes aggregate outcome counts and the most frequently selected unsafe
+ * choice per scene across all accessible runs, using each run's frozen `scenes`
+ * snapshot rather than the current simulation definition.
+ */
+export const summarizeRunsAnalytics = (runs) => {
+  const outcomeCounts = { total: 0, safe: 0, partial: 0, unsafe: 0, inProgress: 0 };
+  const unsafeByScene = new Map();
+
+  for (const run of runs) {
+    outcomeCounts.total += 1;
+    if (run.status === IN_PROGRESS) {
+      outcomeCounts.inProgress += 1;
+    } else if (run.outcome === "safe" || run.outcome === "partial" || run.outcome === "unsafe") {
+      outcomeCounts[run.outcome] += 1;
+    }
+
+    const sceneMap = new Map((run.scenes ?? []).map((s) => [s.key, s]));
+    for (const step of run.steps ?? []) {
+      const scene = sceneMap.get(step.scene);
+      const choice = scene?.choices?.find((c) => String(c._id) === String(step.choice));
+      if (!choice || choice.safetyRating !== "unsafe") continue;
+
+      let sceneEntry = unsafeByScene.get(step.scene);
+      if (!sceneEntry) {
+        sceneEntry = { sceneKey: step.scene, sceneTitle: scene.title, choices: new Map() };
+        unsafeByScene.set(step.scene, sceneEntry);
+      }
+      const prev = sceneEntry.choices.get(choice.text) ?? { choiceText: choice.text, count: 0 };
+      prev.count += 1;
+      sceneEntry.choices.set(choice.text, prev);
+    }
+  }
+
+  const commonUnsafeChoices = Array.from(unsafeByScene.values())
+    .map((entry) => {
+      const top = Array.from(entry.choices.values()).sort(
+        (a, b) => b.count - a.count || a.choiceText.localeCompare(b.choiceText)
+      )[0];
+      return {
+        sceneKey: entry.sceneKey,
+        sceneTitle: entry.sceneTitle,
+        choiceText: top.choiceText,
+        count: top.count,
+      };
+    })
+    .sort((a, b) => b.count - a.count || a.sceneTitle.localeCompare(b.sceneTitle));
+
+  return { outcomeCounts, commonUnsafeChoices };
+};
+
 /** Results of one simulation that this admin may see (their institution's learners, or everyone for super admins). */
 export const listSimulationResults = async (user, simulation, { page, limit }) => {
   const filter = { simulation: simulation._id, ...runAccessFilter(user) };
-  const { items, pagination } = await paginate(SimulationRun, filter, { page, limit, sort: { createdAt: -1 } });
+  const [{ items, pagination }, allRuns] = await Promise.all([
+    paginate(SimulationRun, filter, { page, limit, sort: { createdAt: -1 } }),
+    SimulationRun.find(filter).select("status outcome steps scenes").lean(),
+  ]);
   const learners = await User.find({ _id: { $in: items.map((r) => r.user) } }).select("name email").lean();
   const byId = Object.fromEntries(learners.map((l) => [String(l._id), { id: String(l._id), name: l.name, email: l.email }]));
-  return { items, pagination, learners: byId };
+  return { items, pagination, learners: byId, analytics: summarizeRunsAnalytics(allRuns) };
 };
 
 /** One run, if this user may see it; 404 otherwise (so guessed IDs reveal nothing). */

@@ -10,6 +10,7 @@ import { CategoryBadge, DifficultyBadge, ModuleStatusBadge } from '../features/l
 import { ModuleThumbnail } from '../features/learning/components/ModuleThumbnail'
 import { ProgressBar } from '../features/learning/components/ProgressBar'
 import { ModuleQuizzes } from '../features/quizzes/components/ModuleQuizzes'
+import { ModuleSimulations } from '../features/simulations/components/ModuleSimulations'
 import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
@@ -135,6 +136,7 @@ export function ModulePage() {
         </ol>
       </section>
       <ModuleQuizzes moduleId={module.id} />
+      <ModuleSimulations moduleId={module.id} />
     </div>
   )
 }

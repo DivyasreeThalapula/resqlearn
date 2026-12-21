@@ -10,10 +10,12 @@ const navItems = (role) => [
   { to: '/dashboard', label: role === ROLES.SUPER_ADMIN ? 'Institutions' : role === ROLES.INSTITUTION_ADMIN ? 'My institution' : 'Home' },
   { to: '/learn', label: 'Learn' },
   { to: '/quizzes', label: 'Quizzes' },
+  { to: '/simulations', label: 'Simulations' },
   ...(role === ROLES.SUPER_ADMIN || role === ROLES.INSTITUTION_ADMIN
     ? [
         { to: '/manage/modules', label: 'Manage modules' },
         { to: '/manage/quizzes', label: 'Manage quizzes' },
+        { to: '/manage/simulations', label: 'Manage simulations' },
       ]
     : []),
   { to: '/profile', label: 'Profile' },

@@ -37,11 +37,12 @@ export const myRuns = async (req, res) => {
 };
 
 export const results = async (req, res) => {
-  const { items, pagination, learners } = await listSimulationResults(req.user, req.simulation, req.validated.query);
+  const { items, pagination, learners, analytics } = await listSimulationResults(req.user, req.simulation, req.validated.query);
   res.status(200).json({
     success: true,
     runs: items.map((r) => toRunSummary(r, { learner: learners[String(r.user)] ?? null })),
     pagination,
+    analytics,
   });
 };
 
