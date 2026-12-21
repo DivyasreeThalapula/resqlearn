@@ -4,8 +4,11 @@ import authorize from "../../middleware/authorize.js";
 import rejectProtectedFields from "../../middleware/rejectProtectedFields.js";
 import { validateBody, validateParams, validateQuery } from "../../middleware/validate.js";
 import { requireLearner, requireLearningAccess } from "../learning/learning.middleware.js";
+import { ENTITY_TYPES } from "../review/review.constants.js";
+import { createEntityReviewRouter } from "../review/review.routes.js";
 import { ROLES } from "../users/user.roles.js";
 import * as simulations from "./simulation.controller.js";
+import { toPublicSimulation } from "./simulation.serializer.js";
 import * as runs from "./simulationRun.controller.js";
 import { loadVisibleSimulation, requireSimulationManager } from "./simulation.middleware.js";
 import {
@@ -42,6 +45,7 @@ export const createSimulationRouter = () => {
   one.patch("/", requireSimulationManager, serverDecides(["learningModule"]), validateBody(updateSimulationSchema), simulations.update);
   one.delete("/", requireSimulationManager, simulations.remove);
   one.patch("/status", requireSimulationManager, validateBody(simulationStatusSchema), simulations.setStatus);
+  one.use("/review", requireSimulationManager, createEntityReviewRouter(ENTITY_TYPES.SIMULATION, "simulation", toPublicSimulation));
 
   // The scenario (scenes, choices, endings): managers only, because it holds the ratings.
   one.get("/scenes", requireSimulationManager, simulations.getScenario);

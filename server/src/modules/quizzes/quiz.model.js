@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { SCOPES, titleKey } from "../learning/learning.constants.js";
+import { governanceFields } from "../review/governance.schema.js";
 import { QUIZ_DEFAULTS, QUIZ_LIMITS, QUIZ_STATUSES } from "./quiz.constants.js";
 
 const { ObjectId } = mongoose.Schema.Types;
@@ -27,6 +28,7 @@ const quizSchema = new mongoose.Schema(
     questionCount: { type: Number, min: 0, default: 0 },
     createdBy: { type: ObjectId, ref: "User", required: true },
     updatedBy: { type: ObjectId, ref: "User", required: true },
+    ...governanceFields(),
   },
   {
     timestamps: true,
@@ -60,6 +62,7 @@ quizSchema.pre("validate", function checkQuiz() {
 quizSchema.index({ learningModule: 1, titleKey: 1 }, { unique: true });
 quizSchema.index({ status: 1, scope: 1 });
 quizSchema.index({ institution: 1, status: 1 });
+quizSchema.index({ starterKey: 1 }, { unique: true, partialFilterExpression: { starterKey: { $type: "string" } } });
 
 const Quiz = mongoose.models.Quiz ?? mongoose.model("Quiz", quizSchema);
 

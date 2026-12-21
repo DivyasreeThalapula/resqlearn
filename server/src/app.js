@@ -22,6 +22,7 @@ import {
 import createLearningRouter from "./modules/learning/learning.routes.js";
 import createPrivacyRouter from "./modules/privacy/privacy.routes.js";
 import createProgressRouter from "./modules/progress/progress.routes.js";
+import { createReviewQueueRouter } from "./modules/review/review.routes.js";
 import { createQuizAttemptRouter, createQuizRouter } from "./modules/quizzes/quiz.routes.js";
 import { createSimulationRouter, createSimulationRunRouter } from "./modules/simulations/simulation.routes.js";
 import createUserRouter from "./modules/users/user.routes.js";
@@ -131,6 +132,7 @@ const createApp = ({
   app.use("/api/quiz-attempts", createQuizAttemptRouter());
   app.use("/api/simulations", createSimulationRouter());
   app.use("/api/simulation-runs", createSimulationRunRouter());
+  app.use("/api/reviews", createReviewQueueRouter());
 
   if (clientDist) {
     const clientHandler = createClientHandler(clientDist);

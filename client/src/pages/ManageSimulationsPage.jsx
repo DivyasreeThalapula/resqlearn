@@ -68,6 +68,7 @@ export function ManageSimulationsPage() {
           options={[
             { value: 'all', label: 'All' },
             { value: 'draft', label: 'Draft' },
+            { value: 'in_review', label: 'In review' },
             { value: 'published', label: 'Published' },
           ]}
         />

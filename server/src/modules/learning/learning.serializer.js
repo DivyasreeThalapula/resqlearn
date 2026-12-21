@@ -1,3 +1,4 @@
+import { serializeGovernance } from "../review/review.service.js";
 import { canManageModule } from "./learning.access.js";
 
 const idOrNull = (value) => (value ? String(value._id ?? value) : null);
@@ -20,6 +21,7 @@ export const toPublicModule = (module, user, { lessonCount } = {}) => ({
   updatedAt: module.updatedAt,
   ...(lessonCount !== undefined && { lessonCount }),
   canManage: canManageModule(user, module),
+  ...serializeGovernance(module, user),
 });
 
 const lessonSummary = (lesson) => ({

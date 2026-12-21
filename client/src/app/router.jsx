@@ -32,6 +32,7 @@ import { NotFoundPage } from '../pages/NotFoundPage'
 import { PrivacyNoticePage } from '../pages/PrivacyNoticePage'
 import { ProfilePage } from '../pages/ProfilePage'
 import { RegisterPage } from '../pages/RegisterPage'
+import { ReviewQueuePage } from '../pages/ReviewQueuePage'
 import { ProtectedRoute } from '../routes/ProtectedRoute'
 import { PublicOnlyRoute } from '../routes/PublicOnlyRoute'
 
@@ -98,6 +99,7 @@ export const router = createBrowserRouter([
                   { path: '/manage/simulations/new', element: <SimulationEditorPage /> },
                   { path: '/manage/simulations/:simulationId', element: <SimulationEditorPage /> },
                   { path: '/manage/simulations/:simulationId/results', element: <SimulationResultsPage /> },
+                  { path: '/manage/review', element: <ReviewQueuePage /> },
                 ],
               },
               {

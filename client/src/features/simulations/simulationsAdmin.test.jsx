@@ -8,6 +8,7 @@ import { PRIVACY_NOTICE_VERSION } from '../privacy/privacyNotice'
 import { SimulationEditorPage } from '../../pages/SimulationEditorPage'
 import { SimulationResultsPage } from '../../pages/SimulationResultsPage'
 import { ApiRequestError } from '../../services/apiClient'
+import { reviewApi } from '../review/api/reviewApi'
 import { simulationsApi } from './api/simulationsApi'
 import { groupProblemsByScene, scenarioProblems } from './graphValidation'
 
@@ -24,6 +25,16 @@ vi.mock('./api/simulationsApi', () => ({
     results: vi.fn(),
     start: vi.fn(),
     choose: vi.fn(),
+  },
+}))
+
+vi.mock('../review/api/reviewApi', () => ({
+  reviewApi: {
+    history: vi.fn(),
+    submit: vi.fn(),
+    approve: vi.fn(),
+    requestChanges: vi.fn(),
+    addComment: vi.fn(),
   },
 }))
 
@@ -110,6 +121,7 @@ describe('SimulationEditorPage', () => {
         title: 'Hallway Fire',
         description: null,
         maxRuns: 3,
+        sourceReferences: [],
       }),
     )
     expect(await screen.findByText('Editor screen')).toBeInTheDocument()
@@ -158,6 +170,7 @@ describe('SimulationEditorPage', () => {
       ],
     })
     simulationsApi.saveScenario.mockRejectedValueOnce(new ApiRequestError('Validation failed', { status: 400 }))
+    reviewApi.history.mockResolvedValue({ status: 'draft', comments: [], revisions: [] })
 
     renderWithAdmin(
       <Routes>
@@ -189,7 +202,7 @@ describe('SimulationEditorPage', () => {
     expect(simulationsApi.choose).not.toHaveBeenCalled()
   })
 
-  it('displays server 409 publish problems grouped by scene', async () => {
+  it('displays server 409 submit-for-review problems grouped by scene', async () => {
     simulationsApi.get.mockResolvedValue({
       id: 'sim1',
       title: 'Hallway Fire',
@@ -206,8 +219,9 @@ describe('SimulationEditorPage', () => {
       startScene: 'start',
       scenes: [{ key: 'start', type: 'decision', title: 'Smoke', text: 'Smoke in hall.', choices: [] }],
     })
-    simulationsApi.setStatus.mockRejectedValueOnce(
-      new ApiRequestError("This simulation can't be published yet.", {
+    reviewApi.history.mockResolvedValue({ status: 'draft', comments: [], revisions: [] })
+    reviewApi.submit.mockRejectedValueOnce(
+      new ApiRequestError("This simulation can't be submitted for review yet.", {
         status: 409,
         details: [
           { field: null, message: 'Add at least one ending' },
@@ -224,9 +238,9 @@ describe('SimulationEditorPage', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Hallway Fire' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }))
 
-    expect(await screen.findByText("This simulation can't be published yet.")).toBeInTheDocument()
+    expect(await screen.findByText("This simulation can't be submitted for review yet.")).toBeInTheDocument()
     expect(screen.getByText('Add at least one ending')).toBeInTheDocument()
     expect(screen.getByText('Scene "Smoke": needs 2–4 choices (it has 0)')).toBeInTheDocument()
   })

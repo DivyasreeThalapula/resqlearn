@@ -4,6 +4,8 @@ import { deleteModuleProgress } from "../progress/progress.service.js";
 import ApiError from "../../utils/ApiError.js";
 import { paginate } from "../../utils/pagination.js";
 import { containsText } from "../../utils/queryParams.js";
+import { ENTITY_TYPES } from "../review/review.constants.js";
+import { applyContentEdit, assertNotInReview, ensureRevisionSnapshot, unpublishToDraft } from "../review/review.service.js";
 import { moduleVisibilityFilter } from "./learning.access.js";
 import { MODULE_STATUSES, SCOPES, titleKey } from "./learning.constants.js";
 import LearningModule from "./learningModule.model.js";
@@ -72,7 +74,7 @@ export const createModule = async (user, { scope, institution, learningObjective
   }
 
   await assertTitleAvailable(fields.title, owner.institution);
-  return saveModule(
+  const created = await saveModule(
     new LearningModule({
       ...fields,
       ...owner,
@@ -82,24 +84,25 @@ export const createModule = async (user, { scope, institution, learningObjective
       updatedBy: user._id,
     })
   );
+  await ensureRevisionSnapshot(ENTITY_TYPES.MODULE, created, user, "Initial draft");
+  return created;
 };
 
 export const updateModule = async (module, changes, user) => {
+  assertNotInReview(module, "module");
   if (changes.title && titleKey(changes.title) !== module.titleKey) {
     await assertTitleAvailable(changes.title, module.institution, module._id);
   }
   module.set({ ...changes, updatedBy: user._id });
-  return saveModule(module);
+  const saved = await saveModule(module);
+  return applyContentEdit(ENTITY_TYPES.MODULE, saved, user, "Module details updated");
 };
 
 export const setModuleStatus = async (module, status, user) => {
-  if (status === MODULE_STATUSES.PUBLISHED && !(await Lesson.exists({ module: module._id }))) {
-    throw ApiError.conflict("Add at least one lesson before publishing this module");
+  if (status === MODULE_STATUSES.PUBLISHED) {
+    throw ApiError.conflict("Direct publishing is disabled. Submit this module for review and have another admin approve it.");
   }
-  module.status = status;
-  module.publishedAt = status === MODULE_STATUSES.PUBLISHED ? new Date() : null;
-  module.updatedBy = user._id;
-  return module.save();
+  return unpublishToDraft(ENTITY_TYPES.MODULE, module, user);
 };
 
 /**

@@ -15,7 +15,7 @@ import { startTestServer } from "../helpers/http.js";
 
 let api;
 let n = 0;
-let schoolA, schoolB, superAdmin, adminA, adminB, teacherA, studentA, studentA2, studentB, publicStudent;
+let schoolA, schoolB, superAdmin, superAdmin2, adminA, adminB, teacherA, studentA, studentA2, studentB, publicStudent;
 
 const call = (method, path, cookie, body) => api.request(method, path, { cookie, body });
 const moduleBody = (overrides = {}) => {
@@ -48,8 +48,11 @@ const addLesson = async (as, moduleId, body = lessonBody()) => {
   return res.body.lesson;
 };
 const publish = async (as, moduleId) => {
-  const res = await call("PATCH", `/api/modules/${moduleId}/status`, as.cookie, { status: "published" });
-  assert.equal(res.status, 200, `publish: ${res.text}`);
+  const reviewer = as === superAdmin ? superAdmin2 : superAdmin;
+  const sub = await call("POST", `/api/modules/${moduleId}/review/submit`, as.cookie, {});
+  assert.equal(sub.status, 200, `submit: ${sub.text}`);
+  const res = await call("POST", `/api/modules/${moduleId}/review/approve`, reviewer.cookie, {});
+  assert.equal(res.status, 200, `approve: ${res.text}`);
 };
 /** A published module with `lessons` text lessons. */
 const publishedModule = async (as, body, lessons = 1) => {
@@ -75,6 +78,7 @@ beforeEach(async () => {
   schoolA = await createTestInstitution({ name: "School A" });
   schoolB = await createTestInstitution({ name: "School B" });
   superAdmin = await createTestUser(ROLES.SUPER_ADMIN);
+  superAdmin2 = await createTestUser(ROLES.SUPER_ADMIN);
   adminA = await createTestUser(ROLES.INSTITUTION_ADMIN, { institution: schoolA._id });
   adminB = await createTestUser(ROLES.INSTITUTION_ADMIN, { institution: schoolB._id });
   teacherA = await createTestUser(ROLES.TEACHER, { institution: schoolA._id });
@@ -244,12 +248,14 @@ describe("managing modules", () => {
     assert.equal(stored.scope, "institution");
   });
 
-  it("publishing needs a lesson; unpublishing hides the module from students again", async () => {
+  it("publishing needs a lesson and review; unpublishing hides the module from students again", async () => {
     const module = await createModule(adminA);
     const status = `/api/modules/${module.id}/status`;
-    assert.equal((await call("PATCH", status, adminA.cookie, { status: "published" })).status, 409);
+    assert.equal((await call("POST", `/api/modules/${module.id}/review/submit`, adminA.cookie, {})).status, 409);
     await addLesson(adminA, module.id);
-    assert.equal((await call("PATCH", status, adminA.cookie, { status: "published" })).body.module.status, "published");
+    assert.equal((await call("PATCH", status, adminA.cookie, { status: "published" })).status, 409);
+    assert.equal((await call("POST", `/api/modules/${module.id}/review/submit`, adminA.cookie, {})).body.module.status, "in_review");
+    assert.equal((await call("POST", `/api/modules/${module.id}/review/approve`, superAdmin.cookie, {})).body.module.status, "published");
     assert.equal((await call("GET", `/api/modules/${module.id}`, studentA.cookie)).status, 200);
     assert.equal((await call("PATCH", status, adminA.cookie, { status: "draft" })).status, 200);
     assert.equal((await call("GET", `/api/modules/${module.id}`, studentA.cookie)).status, 404);

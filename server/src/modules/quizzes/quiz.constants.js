@@ -1,4 +1,4 @@
-export const QUIZ_STATUSES = Object.freeze({ DRAFT: "draft", PUBLISHED: "published" });
+export const QUIZ_STATUSES = Object.freeze({ DRAFT: "draft", IN_REVIEW: "in_review", PUBLISHED: "published" });
 
 export const ATTEMPT_STATUSES = Object.freeze({
   IN_PROGRESS: "in_progress",

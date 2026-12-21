@@ -5,6 +5,8 @@ import { Select } from '../../../components/ui/Select'
 import { TextArea } from '../../../components/ui/TextArea'
 import { TextField } from '../../../components/ui/TextField'
 import { CATEGORIES, DIFFICULTIES, LIMITS } from '../constants'
+import { SourceReferencesEditor } from '../../review/components/SourceReferencesEditor'
+import { sanitizeSourceReferences } from '../../review/sourceReferences'
 import { objectivesFromText, validateModule } from '../validation'
 import { InstitutionPicker } from './InstitutionPicker'
 
@@ -16,6 +18,7 @@ const toValues = (module) => ({
   estimatedDuration: module ? String(module.estimatedDuration) : '',
   thumbnailUrl: module?.thumbnailUrl ?? '',
   learningObjectives: (module?.learningObjectives ?? []).join('\n'),
+  sourceReferences: module?.sourceReferences ?? [],
   scope: 'global',
   institution: '',
 })
@@ -53,6 +56,7 @@ export function ModuleForm({ module, chooseAudience = false, onSubmit, onCancel,
       estimatedDuration: Number(values.estimatedDuration),
       thumbnailUrl: values.thumbnailUrl.trim(),
       learningObjectives: objectivesFromText(values.learningObjectives),
+      sourceReferences: sanitizeSourceReferences(values.sourceReferences),
     }
     if (!module && !payload.thumbnailUrl) delete payload.thumbnailUrl
     if (chooseAudience) {
@@ -121,6 +125,11 @@ export function ModuleForm({ module, chooseAudience = false, onSubmit, onCancel,
         {...field('learningObjectives')}
       />
       <TextField label="Thumbnail image URL (optional)" type="url" placeholder="https://" {...field('thumbnailUrl')} />
+
+      <SourceReferencesEditor
+        references={values.sourceReferences}
+        onChange={(refs) => set('sourceReferences', refs)}
+      />
 
       <div className="flex justify-end gap-3">
         {onCancel && (

@@ -1,4 +1,5 @@
 import { canManageModule } from "../learning/learning.access.js";
+import { serializeGovernance } from "../review/review.service.js";
 import { gradeAttempt } from "./quiz.grading.js";
 
 const id = (value) => (value ? String(value._id ?? value) : null);
@@ -20,6 +21,7 @@ export const toPublicQuiz = (quiz, user, extras = {}) => ({
   createdAt: quiz.createdAt,
   updatedAt: quiz.updatedAt,
   canManage: canManageModule(user, quiz),
+  ...serializeGovernance(quiz, user),
   ...extras,
 });
 

@@ -9,6 +9,7 @@ import { ModuleStatusBadge, ScopeBadge } from '../features/learning/components/L
 import { quizzesApi } from '../features/quizzes/api/quizzesApi'
 import { QuestionManager } from '../features/quizzes/components/QuestionManager'
 import { QuizForm } from '../features/quizzes/components/QuizForm'
+import { ReviewPanel } from '../features/review/components/ReviewPanel'
 import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
@@ -39,10 +40,8 @@ function EditQuiz({ quizId }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [notice, setNotice] = useState(location.state?.notice ?? '')
-  const [actionError, setActionError] = useState('')
   const [isEditing, setIsEditing] = useState(false)
   const [confirm, setConfirm] = useState(null) // 'delete' | 'unpublish'
-  const [isPublishing, setIsPublishing] = useState(false)
 
   const loadQuiz = useCallback((signal) => quizzesApi.get(quizId, signal), [quizId])
   const loadQuestions = useCallback((signal) => quizzesApi.questions(quizId, signal).catch(() => []), [quizId])
@@ -66,24 +65,12 @@ function EditQuiz({ quizId }) {
   }
 
   const isPublished = quiz.status === 'published'
-  const setStatus = async (status) => {
-    setActionError('')
-    setIsPublishing(true)
-    try {
-      setQuizOverride({ ...(await quizzesApi.setStatus(quiz.id, status)), isLocked: quiz.isLocked })
-      setNotice(status === 'published' ? 'Quiz published. Learners can now take it.' : 'Quiz moved back to draft.')
-    } catch (err) {
-      setActionError(err.message)
-    } finally {
-      setIsPublishing(false)
-    }
-  }
+  const isInReview = quiz.status === 'in_review'
 
   return (
     <div className="space-y-6">
       <Link to="/manage/quizzes" className="text-sm font-semibold text-brand-600 hover:text-brand-700">← Quizzes</Link>
       {notice && <Alert variant="success">{notice}</Alert>}
-      {actionError && <Alert variant="error">{actionError}</Alert>}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -101,16 +88,14 @@ function EditQuiz({ quizId }) {
           </div>
           <div className="flex flex-wrap gap-2">
             <Link to={`/manage/quizzes/${quiz.id}/results`} className={linkButton}>Results</Link>
-            <Button variant="secondary" onClick={() => setIsEditing((v) => !v)}>{isEditing ? 'Close editor' : 'Edit details'}</Button>
-            {isPublished ? (
+            <Button variant="secondary" onClick={() => setIsEditing((v) => !v)} disabled={isInReview}>{isEditing ? 'Close editor' : 'Edit details'}</Button>
+            {(isPublished || isInReview) && (
               <Button variant="secondary" onClick={() => setConfirm('unpublish')}>Move to draft</Button>
-            ) : (
-              <Button onClick={() => setStatus('published')} isLoading={isPublishing} disabled={questions.length === 0}>Publish</Button>
             )}
             {!quiz.isLocked && <Button variant="secondary" className="text-red-700" onClick={() => setConfirm('delete')}>Delete</Button>}
           </div>
         </div>
-        {isEditing && (
+        {isEditing && !isInReview && (
           <div className="mt-6 border-t border-slate-200 pt-6">
             <QuizForm
               quiz={quiz}
@@ -130,11 +115,18 @@ function EditQuiz({ quizId }) {
       <QuestionManager
         quiz={quiz}
         questions={questions}
-        isLocked={quiz.isLocked}
+        isLocked={quiz.isLocked || isInReview}
         onChanged={(nextQuestions, nextQuiz) => {
           setQuestionsOverride(nextQuestions)
           if (nextQuiz) setQuizOverride({ ...nextQuiz, isLocked: quiz.isLocked })
         }}
+      />
+
+      <ReviewPanel
+        entityType="quiz"
+        entity={quiz}
+        notReadyReason={questions.length === 0 ? 'Add at least one question before submitting this quiz for review.' : ''}
+        onUpdated={(updated) => setQuizOverride({ ...updated, isLocked: quiz.isLocked })}
       />
 
       {confirm === 'unpublish' && (

@@ -19,7 +19,7 @@ export const DIFFICULTIES = Object.freeze(["beginner", "intermediate", "advanced
 
 export const SCOPES = Object.freeze({ GLOBAL: "global", INSTITUTION: "institution" });
 
-export const MODULE_STATUSES = Object.freeze({ DRAFT: "draft", PUBLISHED: "published" });
+export const MODULE_STATUSES = Object.freeze({ DRAFT: "draft", IN_REVIEW: "in_review", PUBLISHED: "published" });
 
 export const CONTENT_TYPES = Object.freeze(["text", "image", "video", "mixed"]);
 

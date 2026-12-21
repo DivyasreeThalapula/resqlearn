@@ -4,6 +4,8 @@ import { Button } from '../../../components/ui/Button'
 import { TextArea } from '../../../components/ui/TextArea'
 import { TextField } from '../../../components/ui/TextField'
 import { QUIZ_LIMITS } from '../constants'
+import { SourceReferencesEditor } from '../../review/components/SourceReferencesEditor'
+import { sanitizeSourceReferences } from '../../review/sourceReferences'
 import { validateQuiz } from '../validation'
 import { ModulePicker } from './ModulePicker'
 
@@ -14,6 +16,7 @@ const toValues = (quiz, moduleId) => ({
   timeLimitMinutes: quiz?.timeLimitMinutes ? String(quiz.timeLimitMinutes) : '',
   passingScore: String(quiz?.passingScore ?? 60),
   maxAttempts: String(quiz?.maxAttempts ?? 3),
+  sourceReferences: quiz?.sourceReferences ?? [],
 })
 
 /**
@@ -41,7 +44,11 @@ export function QuizForm({ quiz, defaultModuleId, isLocked = false, onSubmit, on
     setErrors(validationErrors)
     if (Object.keys(validationErrors).length > 0) return
 
-    const payload = { title: values.title.trim(), description: values.description.trim() }
+    const payload = {
+      title: values.title.trim(),
+      description: values.description.trim(),
+      sourceReferences: sanitizeSourceReferences(values.sourceReferences),
+    }
     if (!isLocked) {
       payload.timeLimitMinutes = values.timeLimitMinutes === '' ? null : Number(values.timeLimitMinutes)
       payload.passingScore = Number(values.passingScore)
@@ -84,6 +91,10 @@ export function QuizForm({ quiz, defaultModuleId, isLocked = false, onSubmit, on
         <TextField label="Passing score (%)" type="number" min={1} max={100} disabled={isLocked} {...field('passingScore')} />
         <TextField label="Maximum attempts" type="number" min={1} max={QUIZ_LIMITS.maxAttemptsMax} disabled={isLocked} {...field('maxAttempts')} />
       </div>
+      <SourceReferencesEditor
+        references={values.sourceReferences}
+        onChange={(refs) => set('sourceReferences', refs)}
+      />
       <div className="flex justify-end gap-3">
         {onCancel && (
           <Button variant="secondary" onClick={onCancel} disabled={isSubmitting}>

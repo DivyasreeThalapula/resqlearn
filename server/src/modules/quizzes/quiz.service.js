@@ -9,6 +9,8 @@ import ApiError from "../../utils/ApiError.js";
 import { paginate } from "../../utils/pagination.js";
 import { containsText } from "../../utils/queryParams.js";
 import { titleKey } from "../learning/learning.constants.js";
+import { ENTITY_TYPES } from "../review/review.constants.js";
+import { applyContentEdit, assertNotInReview, ensureRevisionSnapshot, unpublishToDraft } from "../review/review.service.js";
 import { LOCKED_MESSAGE, QUIZ_LIMITS, QUIZ_STATUSES } from "./quiz.constants.js";
 import Quiz from "./quiz.model.js";
 import QuizAttempt from "./quizAttempt.model.js";
@@ -92,7 +94,7 @@ export const createQuiz = async (user, { learningModule: moduleId, ...fields }) 
   }
 
   await assertTitleAvailable(fields.title, module._id);
-  return saveQuiz(
+  const created = await saveQuiz(
     new Quiz({
       ...fields,
       learningModule: module._id,
@@ -103,25 +105,26 @@ export const createQuiz = async (user, { learningModule: moduleId, ...fields }) 
       updatedBy: user._id,
     })
   );
+  await ensureRevisionSnapshot(ENTITY_TYPES.QUIZ, created, user, "Initial draft");
+  return created;
 };
 
 export const updateQuiz = async (quiz, changes, user) => {
+  assertNotInReview(quiz, "quiz");
   if (LOCKABLE_SETTINGS.some((field) => field in changes)) await assertNotLocked(quiz);
   if (changes.title && titleKey(changes.title) !== quiz.titleKey) {
     await assertTitleAvailable(changes.title, quiz.learningModule, quiz._id);
   }
   quiz.set({ ...changes, updatedBy: user._id });
-  return saveQuiz(quiz);
+  const saved = await saveQuiz(quiz);
+  return applyContentEdit(ENTITY_TYPES.QUIZ, saved, user, "Quiz details updated");
 };
 
 export const setQuizStatus = async (quiz, status, user) => {
-  if (status === QUIZ_STATUSES.PUBLISHED && !(await QuizQuestion.exists({ quiz: quiz._id }))) {
-    throw ApiError.conflict("Add at least one question before publishing this quiz");
+  if (status === QUIZ_STATUSES.PUBLISHED) {
+    throw ApiError.conflict("Direct publishing is disabled. Submit this quiz for review and have another admin approve it.");
   }
-  quiz.status = status;
-  quiz.publishedAt = status === QUIZ_STATUSES.PUBLISHED ? new Date() : null;
-  quiz.updatedBy = user._id;
-  return quiz.save();
+  return unpublishToDraft(ENTITY_TYPES.QUIZ, quiz, user);
 };
 
 /** Quizzes with attempts are kept so results stay valid: unpublish them instead. */
@@ -146,15 +149,14 @@ export const findQuestion = async (quizId, questionId) => {
 };
 
 /** Keeps the quiz's question count and total marks in step with its questions. */
-export const recalculateTotals = async (quiz, user) => {
+export const recalculateTotals = async (quiz, user, summary = "Questions updated") => {
   const [totals] = await QuizQuestion.aggregate([
     { $match: { quiz: quiz._id } },
     { $group: { _id: null, totalMarks: { $sum: "$marks" }, questionCount: { $sum: 1 } } },
   ]);
   quiz.totalMarks = totals?.totalMarks ?? 0;
   quiz.questionCount = totals?.questionCount ?? 0;
-  quiz.updatedBy = user._id;
-  return quiz.save();
+  return applyContentEdit(ENTITY_TYPES.QUIZ, quiz, user, summary);
 };
 
 const buildOptions = (texts, correctIndex) => {
@@ -163,6 +165,7 @@ const buildOptions = (texts, correctIndex) => {
 };
 
 export const createQuestion = async (quiz, { options, correctOptionIndex, ...fields }, user) => {
+  assertNotInReview(quiz, "quiz");
   await assertNotLocked(quiz);
   if ((await QuizQuestion.countDocuments({ quiz: quiz._id })) >= QUIZ_LIMITS.questionsMax) {
     throw ApiError.conflict(`A quiz can have at most ${QUIZ_LIMITS.questionsMax} questions`);
@@ -174,11 +177,12 @@ export const createQuestion = async (quiz, { options, correctOptionIndex, ...fie
     quiz: quiz._id,
     order: nextOrder(last?.order),
   });
-  await recalculateTotals(quiz, user);
+  await recalculateTotals(quiz, user, "Added question");
   return findQuestion(quiz._id, question._id);
 };
 
 export const updateQuestion = async (quiz, question, { options, correctOptionIndex, ...fields }, user) => {
+  assertNotInReview(quiz, "quiz");
   await assertNotLocked(quiz);
   question.set(fields);
   if (options) {
@@ -187,7 +191,7 @@ export const updateQuestion = async (quiz, question, { options, correctOptionInd
     question.correctOption = question.options[correctOptionIndex]._id;
   }
   await question.save();
-  await recalculateTotals(quiz, user);
+  await recalculateTotals(quiz, user, "Updated question");
   return question;
 };
 
@@ -201,6 +205,7 @@ const renumber = (quizId, ids) =>
       );
 
 export const deleteQuestion = async (quiz, question, user) => {
+  assertNotInReview(quiz, "quiz");
   await assertNotLocked(quiz);
   const count = await QuizQuestion.countDocuments({ quiz: quiz._id });
   if (quiz.status === QUIZ_STATUSES.PUBLISHED && count <= 1) {
@@ -209,17 +214,17 @@ export const deleteQuestion = async (quiz, question, user) => {
   await QuizQuestion.deleteOne({ _id: question._id });
   const remaining = await QuizQuestion.find({ quiz: quiz._id }).sort(byOrder).select("_id");
   await renumber(quiz._id, remaining.map((q) => q._id));
-  await recalculateTotals(quiz, user);
+  await recalculateTotals(quiz, user, "Deleted question");
 };
 
 export const reorderQuestions = async (quiz, questionIds, user) => {
+  assertNotInReview(quiz, "quiz");
   await assertNotLocked(quiz);
   const current = await QuizQuestion.find({ quiz: quiz._id }).distinct("_id");
   if (!isCompleteOrdering(current, questionIds)) {
     throw ApiError.badRequest("questionIds must list every question of this quiz exactly once");
   }
   await renumber(quiz._id, questionIds);
-  quiz.updatedBy = user._id;
-  await quiz.save();
+  await applyContentEdit(ENTITY_TYPES.QUIZ, quiz, user, "Reordered questions");
   return listQuestions(quiz._id);
 };

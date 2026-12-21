@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { SCOPES, titleKey } from "../learning/learning.constants.js";
+import { governanceFields } from "../review/governance.schema.js";
 import {
   SAFETY_RATINGS,
   SCENE_KEY_PATTERN,
@@ -72,6 +73,7 @@ const simulationSchema = new mongoose.Schema(
     sceneCount: { type: Number, min: 0, default: 0 }, // kept in step with `scenes` by the server
     createdBy: { type: ObjectId, ref: "User", required: true },
     updatedBy: { type: ObjectId, ref: "User", required: true },
+    ...governanceFields(),
   },
   {
     timestamps: true,
@@ -104,6 +106,7 @@ simulationSchema.pre("validate", function checkSimulation() {
 simulationSchema.index({ learningModule: 1, titleKey: 1 }, { unique: true });
 simulationSchema.index({ status: 1, scope: 1 });
 simulationSchema.index({ institution: 1, status: 1 });
+simulationSchema.index({ starterKey: 1 }, { unique: true, partialFilterExpression: { starterKey: { $type: "string" } } });
 
 const Simulation = mongoose.models.Simulation ?? mongoose.model("Simulation", simulationSchema);
 

@@ -16,6 +16,7 @@ const navItems = (role) => [
         { to: '/manage/modules', label: 'Manage modules' },
         { to: '/manage/quizzes', label: 'Manage quizzes' },
         { to: '/manage/simulations', label: 'Manage simulations' },
+        { to: '/manage/review', label: 'Review queue' },
       ]
     : []),
   { to: '/profile', label: 'Profile' },

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { objectIdSchema, paginationQuerySchema, searchField } from "../../utils/queryParams.js";
 import { atLeastOneField, clearable, collapseSpaces } from "../../utils/schemaHelpers.js";
 import { SCOPES } from "../learning/learning.constants.js";
+import { sourceReferencesField } from "../review/review.schemas.js";
+import { PROTECTED_GOVERNANCE_FIELDS } from "../review/review.service.js";
 import { SAFETY_RATINGS, SCENE_KEY_PATTERN, SCENE_TYPES, SIMULATION_LIMITS } from "./simulation.constants.js";
 
 const L = SIMULATION_LIMITS;
@@ -39,15 +41,27 @@ export const PROTECTED_SIMULATION_FIELDS = Object.freeze([
   "startScene",
   "createdBy",
   "updatedBy",
+  ...PROTECTED_GOVERNANCE_FIELDS,
 ]);
 
 export const createSimulationSchema = z
-  .object({ learningModule: objectIdSchema, title, description, maxRuns: maxRuns.optional() })
+  .object({
+    learningModule: objectIdSchema,
+    title,
+    description,
+    maxRuns: maxRuns.optional(),
+    sourceReferences: sourceReferencesField.optional(),
+  })
   .strict();
 
 /** Moving a simulation to another module isn't supported (it would change its owner). */
 export const updateSimulationSchema = z
-  .object({ title: title.optional(), description, maxRuns: maxRuns.optional() })
+  .object({
+    title: title.optional(),
+    description,
+    maxRuns: maxRuns.optional(),
+    sourceReferences: sourceReferencesField.optional(),
+  })
   .strict()
   .refine(...atLeastOneField);
 
@@ -61,7 +75,7 @@ export const listSimulationsQuerySchema = paginationQuerySchema
     search: searchField,
     module: objectIdSchema.optional(),
     scope: z.enum(Object.values(SCOPES), { error: "Scope must be global or institution" }).optional(),
-    status: z.enum(["draft", "published", "all"], { error: "Status must be draft, published or all" }).default("all"),
+    status: z.enum(["draft", "in_review", "published", "all"], { error: "Status must be draft, in_review, published or all" }).default("all"),
   })
   .strict();
 

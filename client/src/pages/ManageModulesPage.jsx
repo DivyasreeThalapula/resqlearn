@@ -62,7 +62,12 @@ export function ManageModulesPage() {
         <Select
           label="Status"
           className="md:w-36"
-          options={[{ value: 'all', label: 'All' }, { value: 'draft', label: 'Draft' }, { value: 'published', label: 'Published' }]}
+          options={[
+            { value: 'all', label: 'All' },
+            { value: 'draft', label: 'Draft' },
+            { value: 'in_review', label: 'In review' },
+            { value: 'published', label: 'Published' },
+          ]}
           value={filters.status}
           onChange={(e) => setFilter('status', e.target.value)}
         />
