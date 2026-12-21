@@ -14,12 +14,19 @@ import { ManageModulesPage } from '../pages/ManageModulesPage'
 import { ModuleEditorPage } from '../pages/ModuleEditorPage'
 import { ModulePage } from '../pages/ModulePage'
 import { ManageQuizzesPage } from '../pages/ManageQuizzesPage'
+import { ManageSimulationsPage } from '../pages/ManageSimulationsPage'
 import { QuizAttemptPage } from '../pages/QuizAttemptPage'
 import { QuizDetailPage } from '../pages/QuizDetailPage'
 import { QuizEditorPage } from '../pages/QuizEditorPage'
 import { QuizHistoryPage } from '../pages/QuizHistoryPage'
 import { QuizResultsPage } from '../pages/QuizResultsPage'
 import { QuizzesPage } from '../pages/QuizzesPage'
+import { SimulationDetailPage } from '../pages/SimulationDetailPage'
+import { SimulationEditorPage } from '../pages/SimulationEditorPage'
+import { SimulationHistoryPage } from '../pages/SimulationHistoryPage'
+import { SimulationResultsPage } from '../pages/SimulationResultsPage'
+import { SimulationRunPage } from '../pages/SimulationRunPage'
+import { SimulationsPage } from '../pages/SimulationsPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PrivacyNoticePage } from '../pages/PrivacyNoticePage'
@@ -72,6 +79,10 @@ export const router = createBrowserRouter([
               { path: '/quizzes/:quizId', element: <QuizDetailPage /> },
               { path: '/quiz-attempts', element: <QuizHistoryPage /> },
               { path: '/quiz-attempts/:attemptId', element: <QuizAttemptPage /> },
+              { path: '/simulations', element: <SimulationsPage /> },
+              { path: '/simulations/:simulationId', element: <SimulationDetailPage /> },
+              { path: '/simulation-runs', element: <SimulationHistoryPage /> },
+              { path: '/simulation-runs/:runId', element: <SimulationRunPage /> },
               {
                 // Module management: super admins and institution admins. The API enforces this too.
                 element: <ProtectedRoute roles={[ROLES.SUPER_ADMIN, ROLES.INSTITUTION_ADMIN]} />,
@@ -83,6 +94,10 @@ export const router = createBrowserRouter([
                   { path: '/manage/quizzes/new', element: <QuizEditorPage /> },
                   { path: '/manage/quizzes/:quizId', element: <QuizEditorPage /> },
                   { path: '/manage/quizzes/:quizId/results', element: <QuizResultsPage /> },
+                  { path: '/manage/simulations', element: <ManageSimulationsPage /> },
+                  { path: '/manage/simulations/new', element: <SimulationEditorPage /> },
+                  { path: '/manage/simulations/:simulationId', element: <SimulationEditorPage /> },
+                  { path: '/manage/simulations/:simulationId/results', element: <SimulationResultsPage /> },
                 ],
               },
               {

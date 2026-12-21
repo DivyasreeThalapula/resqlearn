@@ -599,12 +599,28 @@ describe("results and privacy", () => {
     await play(studentA2, (await startRun(studentA2, sim.id)).body.run, ...UNSAFE_PATH);
 
     for (const as of [adminA, superAdmin]) {
-      const res = await call("GET", `/api/simulations/${sim.id}/results`, as.cookie);
+      const res = await call("GET", `/api/simulations/${sim.id}/results?limit=1&page=2`, as.cookie);
       assert.equal(res.status, 200);
-      assert.equal(res.body.runs.length, 2);
-      assert.deepEqual(res.body.runs.map((r) => r.learner.id).sort(), [String(studentA.user._id), String(studentA2.user._id)].sort());
-      assert.deepEqual(res.body.runs.map((r) => r.outcome).sort(), ["safe", "unsafe"]);
+      assert.equal(res.body.runs.length, 1);
+      assert.deepEqual(res.body.analytics.outcomeCounts, {
+        total: 2,
+        safe: 1,
+        partial: 0,
+        unsafe: 1,
+        inProgress: 0,
+      });
+      assert.equal(res.body.analytics.commonUnsafeChoices.length, 2);
+      assert.deepEqual(
+        res.body.analytics.commonUnsafeChoices.map((c) => [c.sceneKey, c.choiceText, c.count]).sort(),
+        [
+          ["lift", "Force the doors open", 1],
+          ["start", "Take the lift", 1],
+        ]
+      );
     }
+    const allForAdminA = await call("GET", `/api/simulations/${sim.id}/results`, adminA.cookie);
+    assert.deepEqual(allForAdminA.body.runs.map((r) => r.learner.id).sort(), [String(studentA.user._id), String(studentA2.user._id)].sort());
+    assert.deepEqual(allForAdminA.body.runs.map((r) => r.outcome).sort(), ["safe", "unsafe"]);
     assert.equal((await call("GET", `/api/simulations/${sim.id}/results`, adminB.cookie)).status, 404, "other institution");
     for (const as of [studentA, teacherA]) assert.equal((await call("GET", `/api/simulations/${sim.id}/results`, as.cookie)).status, 403);
   });
@@ -619,9 +635,13 @@ describe("results and privacy", () => {
     assert.equal((await getRun(adminB, runB.id)).status, 200);
     assert.equal((await getRun(superAdmin, runA.id)).status, 200);
 
-    const seenByA = (await call("GET", `/api/simulations/${globalSim.id}/results`, adminA.cookie)).body.runs;
-    assert.deepEqual(seenByA.map((r) => r.id), [runA.id]);
-    assert.equal((await call("GET", `/api/simulations/${globalSim.id}/results`, superAdmin.cookie)).body.runs.length, 2);
+    const resA = await call("GET", `/api/simulations/${globalSim.id}/results`, adminA.cookie);
+    assert.deepEqual(resA.body.runs.map((r) => r.id), [runA.id]);
+    assert.equal(resA.body.analytics.outcomeCounts.total, 1);
+
+    const resSuper = await call("GET", `/api/simulations/${globalSim.id}/results`, superAdmin.cookie);
+    assert.equal(resSuper.body.runs.length, 2);
+    assert.equal(resSuper.body.analytics.outcomeCounts.total, 2);
   });
 
   it("a simulation with runs can't be deleted, one without can", async () => {
