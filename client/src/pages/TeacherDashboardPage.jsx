@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+
+import { useCallback, useMemo, useState } from 'react'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -16,54 +17,95 @@ const fmtDate = (v) => (v ? new Date(v).toLocaleDateString() : '—')
 
 export function TeacherDashboardPage() {
   useDocumentTitle('Teacher Dashboard')
+
   const [selectedClassId, setSelectedClassId] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
   const [selectedStudentId, setSelectedStudentId] = useState(null)
 
-  const loadClasses = useCallback((signal) => reportsApi.teacherClasses({ page: 1, limit: 100 }, signal), [])
-  const { data: overview, error: overviewError, isLoading: loadingClasses } = useApiData(loadClasses)
-  const classes = overview?.classes ?? []
+  const loadClasses = useCallback(
+    (signal) => reportsApi.teacherClasses({ page: 1, limit: 100 }, signal),
+    [],
+  )
 
-  useEffect(() => {
-    if (!selectedClassId && classes.length > 0) {
-      setSelectedClassId(classes[0].id)
-    }
-  }, [classes, selectedClassId])
+  const {
+    data: overview,
+    error: overviewError,
+    isLoading: loadingClasses,
+  } = useApiData(loadClasses)
+
+  const classes = useMemo(() => overview?.classes ?? [], [overview?.classes])
+
+  // Derive the default class without updating state inside an effect.
+  const effectiveSelectedClassId = classes.some(
+    (c) => c.id === selectedClassId,
+  )
+    ? selectedClassId
+    : classes[0]?.id ?? ''
 
   const loadClassReport = useCallback(
     (signal) =>
-      selectedClassId
-        ? reportsApi.teacherClassReport(selectedClassId, { page, limit: 20, from, to }, signal)
+      effectiveSelectedClassId
+        ? reportsApi.teacherClassReport(
+            effectiveSelectedClassId,
+            { page, limit: 20, from, to },
+            signal,
+          )
         : Promise.resolve(null),
-    [selectedClassId, page, from, to],
+    [effectiveSelectedClassId, page, from, to],
   )
-  const { data: report, error: reportError, isLoading: loadingReport } = useApiData(loadClassReport)
+
+  const {
+    data: report,
+    error: reportError,
+    isLoading: loadingReport,
+  } = useApiData(loadClassReport)
 
   const loadStudentDetail = useCallback(
     (signal) =>
-      selectedClassId && selectedStudentId
-        ? reportsApi.teacherStudentDetail(selectedClassId, selectedStudentId, { from, to }, signal)
+      effectiveSelectedClassId && selectedStudentId
+        ? reportsApi.teacherStudentDetail(
+            effectiveSelectedClassId,
+            selectedStudentId,
+            { from, to },
+            signal,
+          )
         : Promise.resolve(null),
-    [selectedClassId, selectedStudentId, from, to],
+    [effectiveSelectedClassId, selectedStudentId, from, to],
   )
-  const { data: studentDetail, error: studentError } = useApiData(loadStudentDetail)
 
-  if (loadingClasses && !overview) return <FullPageLoader label="Loading your classes…" />
+  const {
+    data: studentDetail,
+    error: studentError,
+  } = useApiData(loadStudentDetail)
 
-  const activeOverview = classes.find((c) => c.id === selectedClassId)
+  if (loadingClasses && !overview) {
+    return <FullPageLoader label="Loading your classes…" />
+  }
+
+  const activeOverview = classes.find(
+    (c) => c.id === effectiveSelectedClassId,
+  )
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold tracking-wide text-alert-600 uppercase">Teacher</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Class Progress & Reports</h1>
+          <p className="text-sm font-semibold tracking-wide text-alert-600 uppercase">
+            Teacher
+          </p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
+            Class Progress & Reports
+          </h1>
         </div>
-        {selectedClassId && (
+
+        {effectiveSelectedClassId && (
           <a
-            href={reportsApi.teacherClassCsvUrl(selectedClassId, { from, to })}
+            href={reportsApi.teacherClassCsvUrl(effectiveSelectedClassId, {
+              from,
+              to,
+            })}
             className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
           >
             Export CSV
@@ -80,14 +122,18 @@ export function TeacherDashboardPage() {
       <div className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3">
         <Select
           label="Assigned class"
-          value={selectedClassId}
+          value={effectiveSelectedClassId}
           onChange={(e) => {
             setSelectedClassId(e.target.value)
             setSelectedStudentId(null)
             setPage(1)
           }}
-          options={classes.map((c) => ({ value: c.id, label: `${c.name} (${c.academicYear})` }))}
+          options={classes.map((c) => ({
+            value: c.id,
+            label: `${c.name} (${c.academicYear})`,
+          }))}
         />
+
         <TextField
           label="From date"
           type="date"
@@ -97,6 +143,7 @@ export function TeacherDashboardPage() {
             setPage(1)
           }}
         />
+
         <TextField
           label="To date"
           type="date"
@@ -110,9 +157,18 @@ export function TeacherDashboardPage() {
 
       {activeOverview && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label="Students" value={activeOverview.studentCount} />
-          <StatCard label="Module completion" value={fmtPct(activeOverview.moduleCompletionRatePct)} />
-          <StatCard label="Quiz average" value={fmtPct(activeOverview.quizAvgPct)} />
+          <StatCard
+            label="Students"
+            value={activeOverview.studentCount}
+          />
+          <StatCard
+            label="Module completion"
+            value={fmtPct(activeOverview.moduleCompletionRatePct)}
+          />
+          <StatCard
+            label="Quiz average"
+            value={fmtPct(activeOverview.quizAvgPct)}
+          />
           <StatCard
             label="Simulations started"
             value={activeOverview.simulationRunsStarted}
@@ -121,8 +177,11 @@ export function TeacherDashboardPage() {
         </div>
       )}
 
-      {!selectedClassId ? (
-        <EmptyState title="No classes assigned" description="Contact your institution administrator to be assigned to a class." />
+      {!effectiveSelectedClassId ? (
+        <EmptyState
+          title="No classes assigned"
+          description="Contact your institution administrator to be assigned to a class."
+        />
       ) : loadingReport && !report ? (
         <FullPageLoader label="Loading student metrics…" />
       ) : (
@@ -139,21 +198,31 @@ export function TeacherDashboardPage() {
                 <th className="px-4 py-3">Details</th>
               </tr>
             </thead>
+
             <tbody className="divide-y divide-slate-100">
               {(report?.students ?? []).map((s) => (
                 <tr key={s.studentId}>
-                  <td className="px-4 py-3 font-medium text-slate-900">{s.name}</td>
+                  <td className="px-4 py-3 font-medium text-slate-900">
+                    {s.name}
+                  </td>
                   <td className="px-4 py-3">
-                    {s.modulesCompleted}/{s.modulesStarted} ({fmtPct(s.moduleCompletionRatePct)})
+                    {s.modulesCompleted}/{s.modulesStarted} (
+                    {fmtPct(s.moduleCompletionRatePct)})
                   </td>
                   <td className="px-4 py-3">{fmtPct(s.quizAvgPct)}</td>
                   <td className="px-4 py-3">{fmtPct(s.quizPassRatePct)}</td>
                   <td className="px-4 py-3">
-                    {s.simulationRunsCompleted}/{s.simulationRunsStarted} done ({s.simulationRunsInProgress} active)
+                    {s.simulationRunsCompleted}/{s.simulationRunsStarted} done
+                    ({s.simulationRunsInProgress} active)
                   </td>
-                  <td className="px-4 py-3">{fmtDate(s.lastActiveAt)}</td>
                   <td className="px-4 py-3">
-                    <Button variant="secondary" onClick={() => setSelectedStudentId(s.studentId)}>
+                    {fmtDate(s.lastActiveAt)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <Button
+                      variant="secondary"
+                      onClick={() => setSelectedStudentId(s.studentId)}
+                    >
                       Inspect
                     </Button>
                   </td>
@@ -161,6 +230,7 @@ export function TeacherDashboardPage() {
               ))}
             </tbody>
           </table>
+
           {report?.pagination && (
             <Pagination
               page={report.pagination.page}
@@ -175,14 +245,21 @@ export function TeacherDashboardPage() {
       {studentDetail && (
         <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-900">{studentDetail.student.name} — Detailed Progress</h2>
-            <Button variant="secondary" onClick={() => setSelectedStudentId(null)}>
+            <h2 className="text-lg font-semibold text-slate-900">
+              {studentDetail.student.name} — Detailed Progress
+            </h2>
+            <Button
+              variant="secondary"
+              onClick={() => setSelectedStudentId(null)}
+            >
               Close
             </Button>
           </div>
+
           <p className="text-sm text-slate-600">
-            Modules: {studentDetail.modulesProgress.length} · Quiz attempts: {studentDetail.quizAttempts.length} ·
-            Simulation runs: {studentDetail.simulationRuns.length}
+            Modules: {studentDetail.modulesProgress.length} · Quiz attempts:{' '}
+            {studentDetail.quizAttempts.length} · Simulation runs:{' '}
+            {studentDetail.simulationRuns.length}
           </p>
         </section>
       )}
