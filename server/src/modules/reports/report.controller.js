@@ -1,4 +1,8 @@
-import { buildClassReportCsv, buildInstitutionReportCsv } from "./report.csv.js";
+import {
+  buildClassReportCsv,
+  buildInstitutionReportCsv,
+  buildPlatformReportCsv,
+} from "./report.csv.js";
 import * as reportService from "./report.service.js";
 
 export const getClassReport = async (req, res) => {
@@ -52,7 +56,7 @@ export const getPlatformReport = async (req, res) => {
   if (format === "csv") {
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="platform-report.csv"');
-    return res.status(200).send(buildInstitutionReportCsv(report));
+    return res.status(200).send(buildPlatformReportCsv(report));
   }
 
   return res.status(200).json({ success: true, data: report });

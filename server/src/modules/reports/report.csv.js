@@ -46,13 +46,31 @@ export const buildClassReportCsv = (report) => {
 };
 
 export const buildInstitutionReportCsv = (report) => {
-  const headers = [
-    "metric",
-    "value",
-  ];
+  const headers = ["metric", "value"];
 
   const rows = [
     { metric: "totalStudents", value: report.totalStudents },
+    { metric: "avgModuleCompletionPct", value: report.modules.avgCompletionPercentage },
+    { metric: "modulesCompleted", value: report.modules.completedCount },
+    { metric: "quizAttemptsCompleted", value: report.quizzes.completedAttempts },
+    { metric: "avgQuizPct", value: report.quizzes.avgPercentage },
+    { metric: "quizPassRatePct", value: report.quizzes.passRatePercentage },
+    { metric: "simulationRunsCompleted", value: report.simulations.completedRuns },
+    { metric: "simSafe", value: report.simulations.outcomes.safe },
+    { metric: "simPartial", value: report.simulations.outcomes.partial },
+    { metric: "simUnsafe", value: report.simulations.outcomes.unsafe },
+  ];
+
+  return toCsv(headers, rows);
+};
+
+export const buildPlatformReportCsv = (report) => {
+const headers = ["metric", "value"];
+
+  const rows = [
+    { metric: "totalStudents", value: report.totalStudents },
+    { metric: "totalTeachers", value: report.totalTeachers },
+    { metric: "totalClasses", value: report.totalClasses },
     { metric: "avgModuleCompletionPct", value: report.modules.avgCompletionPercentage },
     { metric: "modulesCompleted", value: report.modules.completedCount },
     { metric: "quizAttemptsCompleted", value: report.quizzes.completedAttempts },
