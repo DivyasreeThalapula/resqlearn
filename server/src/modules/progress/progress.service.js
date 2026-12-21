@@ -1,5 +1,6 @@
 import Lesson from "../learning/lesson.model.js";
 import ApiError from "../../utils/ApiError.js";
+import { issueCertificateIfEligible } from "../certificates/certificate.service.js";
 import { calculateProgress } from "./progress.calc.js";
 import LearningProgress from "./progress.model.js";
 
@@ -66,6 +67,10 @@ export const setLessonCompletion = async (user, module, lessonId, completed) => 
   record.completionPercentage = calc.completionPercentage;
   record.completedAt = calc.isComplete ? (record.completedAt ?? new Date()) : null;
   await record.save();
+
+  if (calc.isComplete) {
+    await issueCertificateIfEligible(user._id, module._id, user.institution ?? null);
+  }
 
   return toPublicProgress(module._id, record, calc);
 };

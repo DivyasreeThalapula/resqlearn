@@ -1,5 +1,6 @@
 import ApiError from "../../utils/ApiError.js";
 import { paginate } from "../../utils/pagination.js";
+import { issueCertificateIfEligible } from "../certificates/certificate.service.js";
 import User from "../users/user.model.js";
 import { attemptAccessFilter } from "./quiz.access.js";
 import { ATTEMPT_STATUSES } from "./quiz.constants.js";
@@ -11,6 +12,13 @@ import QuizQuestion from "./quizQuestion.model.js";
 
 const { IN_PROGRESS, SUBMITTED, EXPIRED } = ATTEMPT_STATUSES;
 const MAX_FINALIZE_TRIES = 3;
+
+const maybeIssueQuizCertificate = async (attempt) => {
+  if (!attempt || attempt.status !== SUBMITTED || attempt.passed !== true) return;
+  const quiz = await Quiz.findById(attempt.quiz).select("learningModule").lean();
+  if (!quiz?.learningModule) return;
+  await issueCertificateIfEligible(attempt.user, quiz.learningModule, attempt.institution ?? null);
+};
 
 /**
  * Marks an in-progress attempt and closes it, exactly once.
@@ -40,7 +48,10 @@ export const finalizeAttempt = async (attempt, status, now = new Date()) => {
       },
       { returnDocument: "after" }
     );
-    if (finished) return finished;
+    if (finished) {
+      await maybeIssueQuizCertificate(finished);
+      return finished;
+    }
     current = await QuizAttempt.findById(current._id);
     if (!current) return null;
   }
@@ -162,6 +173,7 @@ export const submitAttempt = async (attempt) => {
     ? await finalizeAttempt(attempt, EXPIRED, attempt.expiresAt)
     : await finalizeAttempt(attempt, SUBMITTED, now);
   if (!finished) throw alreadyFinished();
+  await maybeIssueQuizCertificate(finished);
   return finished;
 };
 
