@@ -4,6 +4,8 @@ import { Button } from '../../../components/ui/Button'
 import { TextArea } from '../../../components/ui/TextArea'
 import { TextField } from '../../../components/ui/TextField'
 import { ModulePicker } from '../../quizzes/components/ModulePicker'
+import { SourceReferencesEditor } from '../../review/components/SourceReferencesEditor'
+import { sanitizeSourceReferences } from '../../review/sourceReferences'
 import { SIMULATION_LIMITS as L } from '../constants'
 import { buildSimulationPayload, validateSimulationForm } from '../validation'
 
@@ -14,6 +16,7 @@ export function SimulationForm({ simulation, defaultModuleId = '', onSubmit, onC
     title: simulation?.title ?? '',
     description: simulation?.description ?? '',
     maxRuns: simulation?.maxRuns ?? 3,
+    sourceReferences: simulation?.sourceReferences ?? [],
   })
   const [errors, setErrors] = useState({})
   const [serverError, setServerError] = useState('')
@@ -34,7 +37,10 @@ export function SimulationForm({ simulation, defaultModuleId = '', onSubmit, onC
     setIsSubmitting(true)
     setServerError('')
     try {
-      await onSubmit(buildSimulationPayload(values, { isNew }))
+      await onSubmit({
+        ...buildSimulationPayload(values, { isNew }),
+        sourceReferences: sanitizeSourceReferences(values.sourceReferences),
+      })
     } catch (err) {
       if (Object.keys(err.fieldErrors ?? {}).length > 0) setErrors(err.fieldErrors)
       setServerError(err.message)
@@ -86,6 +92,11 @@ export function SimulationForm({ simulation, defaultModuleId = '', onSubmit, onC
           required
         />
       </div>
+
+      <SourceReferencesEditor
+        references={values.sourceReferences}
+        onChange={(refs) => set('sourceReferences')(refs)}
+      />
 
       <div className="flex flex-wrap gap-3 pt-2">
         <Button type="submit" isLoading={isSubmitting} loadingText="Saving…">

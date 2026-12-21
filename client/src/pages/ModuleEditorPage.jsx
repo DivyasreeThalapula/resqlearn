@@ -11,6 +11,7 @@ import { ModuleStatusBadge, ScopeBadge } from '../features/learning/components/L
 import { LessonManager } from '../features/learning/components/LessonManager'
 import { ModuleForm } from '../features/learning/components/ModuleForm'
 import { ModuleQuizzes } from '../features/quizzes/components/ModuleQuizzes'
+import { ReviewPanel } from '../features/review/components/ReviewPanel'
 import { ModuleSimulations } from '../features/simulations/components/ModuleSimulations'
 import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
@@ -50,10 +51,8 @@ function EditModule({ moduleId }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [notice, setNotice] = useState(location.state?.notice ?? '')
-  const [actionError, setActionError] = useState('')
   const [isEditing, setIsEditing] = useState(false)
   const [confirm, setConfirm] = useState(null) // 'delete' | 'unpublish'
-  const [isChangingStatus, setIsChangingStatus] = useState(false)
 
   const loadModule = useCallback((signal) => learningApi.get(moduleId, signal), [moduleId])
   const loadLessons = useCallback((signal) => learningApi.lessons(moduleId, signal), [moduleId])
@@ -82,26 +81,13 @@ function EditModule({ moduleId }) {
     setNotice('Module details saved.')
   }
 
-  const setStatus = async (status) => {
-    setIsChangingStatus(true)
-    setActionError('')
-    try {
-      setModuleOverride(await learningApi.setStatus(module.id, status))
-      setNotice(status === 'published' ? 'Module published. Learners can now see it.' : 'Module moved back to draft. Learners can no longer see it.')
-    } catch (err) {
-      setActionError(err.message)
-    } finally {
-      setIsChangingStatus(false)
-    }
-  }
-
   const isPublished = module.status === 'published'
+  const isInReview = module.status === 'in_review'
 
   return (
     <div className="space-y-6">
       <Link to="/manage/modules" className="text-sm font-semibold text-brand-600 hover:text-brand-700">← Modules</Link>
       {notice && <Alert variant="success">{notice}</Alert>}
-      {actionError && <Alert variant="error">{actionError}</Alert>}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -119,30 +105,33 @@ function EditModule({ moduleId }) {
             >
               Preview
             </Link>
-            <Button variant="secondary" onClick={() => setIsEditing((v) => !v)}>
+            <Button variant="secondary" onClick={() => setIsEditing((v) => !v)} disabled={isInReview}>
               {isEditing ? 'Close editor' : 'Edit details'}
             </Button>
-            {isPublished ? (
+            {(isPublished || isInReview) && (
               <Button variant="secondary" onClick={() => setConfirm('unpublish')}>Move to draft</Button>
-            ) : (
-              <Button onClick={() => setStatus('published')} isLoading={isChangingStatus} disabled={lessons.length === 0} title={lessons.length === 0 ? 'Add a lesson first' : undefined}>
-                Publish
-              </Button>
             )}
             <Button variant="secondary" className="text-red-700" onClick={() => setConfirm('delete')}>Delete</Button>
           </div>
         </div>
-        {!isPublished && lessons.length === 0 && (
-          <p className="mt-3 text-sm text-slate-600">Add at least one lesson to publish this module.</p>
+        {isInReview && (
+          <p className="mt-3 text-sm text-slate-600">This module is in review and locked against edits until approved or returned to draft.</p>
         )}
-        {isEditing && (
+        {isEditing && !isInReview && (
           <div className="mt-6 border-t border-slate-200 pt-6">
             <ModuleForm module={module} onSubmit={save} onCancel={() => setIsEditing(false)} submitLabel="Save details" />
           </div>
         )}
       </section>
 
-      <LessonManager moduleId={module.id} lessons={lessons} isPublished={isPublished} onLessonsChanged={setLessonsOverride} />
+      <LessonManager moduleId={module.id} lessons={lessons} isPublished={isPublished || isInReview} onLessonsChanged={setLessonsOverride} />
+
+      <ReviewPanel
+        entityType="module"
+        entity={module}
+        notReadyReason={lessons.length === 0 ? 'Add at least one lesson before submitting this module for review.' : ''}
+        onUpdated={setModuleOverride}
+      />
 
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div>

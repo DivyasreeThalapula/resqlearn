@@ -7,8 +7,9 @@ import { ROLES } from "../users/user.roles.js";
 import ApiError from "../../utils/ApiError.js";
 import { paginate } from "../../utils/pagination.js";
 import { containsText } from "../../utils/queryParams.js";
+import { ENTITY_TYPES } from "../review/review.constants.js";
+import { applyContentEdit, assertNotInReview, ensureRevisionSnapshot, unpublishToDraft } from "../review/review.service.js";
 import { SCENE_TYPES, SIMULATION_STATUSES } from "./simulation.constants.js";
-import { scenarioProblems } from "./simulation.graph.js";
 import Simulation from "./simulation.model.js";
 import SimulationRun from "./simulationRun.model.js";
 
@@ -84,7 +85,7 @@ export const createSimulation = async (user, { learningModule: moduleId, ...fiel
   }
 
   await assertTitleAvailable(fields.title, module._id);
-  return saveSimulation(
+  const created = await saveSimulation(
     new Simulation({
       ...fields,
       learningModule: module._id,
@@ -95,31 +96,30 @@ export const createSimulation = async (user, { learningModule: moduleId, ...fiel
       updatedBy: user._id,
     })
   );
+  await ensureRevisionSnapshot(ENTITY_TYPES.SIMULATION, created, user, "Initial draft");
+  return created;
 };
 
 export const updateSimulation = async (simulation, changes, user) => {
+  assertNotInReview(simulation, "simulation");
   if (changes.title && titleKey(changes.title) !== simulation.titleKey) {
     await assertTitleAvailable(changes.title, simulation.learningModule, simulation._id);
   }
   simulation.set({ ...changes, updatedBy: user._id });
-  return saveSimulation(simulation);
+  const saved = await saveSimulation(simulation);
+  return applyContentEdit(ENTITY_TYPES.SIMULATION, saved, user, "Simulation details updated");
 };
 
 /**
- * Publishing is refused unless the scenario passes every rule in
- * simulation.graph.js; the 409 lists each problem and names its scene.
+ * Direct publishing is disabled; content must go through draft -> in_review -> published.
  * Moving back to draft is always allowed: runs already started keep playing
  * their own frozen copy.
  */
 export const setSimulationStatus = async (simulation, status, user) => {
   if (status === SIMULATION_STATUSES.PUBLISHED) {
-    const problems = scenarioProblems(simulation.toObject());
-    if (problems.length > 0) throw ApiError.conflict("This simulation can't be published yet. Fix the problems listed.", problems);
+    throw ApiError.conflict("Direct publishing is disabled. Submit this simulation for review and have another admin approve it.");
   }
-  simulation.status = status;
-  simulation.publishedAt = status === SIMULATION_STATUSES.PUBLISHED ? new Date() : null;
-  simulation.updatedBy = user._id;
-  return simulation.save();
+  return unpublishToDraft(ENTITY_TYPES.SIMULATION, simulation, user);
 };
 
 /** Simulations with runs are kept so results stay valid: unpublish them instead. */
@@ -156,12 +156,12 @@ const withKeptChoiceIds = (simulation, scenes) => {
  * unfinished; the rules are enforced when publishing.
  */
 export const saveScenario = async (simulation, { startScene, scenes }, user) => {
+  assertNotInReview(simulation, "simulation");
   if (simulation.status === SIMULATION_STATUSES.PUBLISHED) {
     throw ApiError.conflict("Move this simulation back to draft before changing its scenes");
   }
   simulation.scenes = withKeptChoiceIds(simulation, scenes);
   simulation.startScene = startScene ?? undefined;
   simulation.sceneCount = scenes.length;
-  simulation.updatedBy = user._id;
-  return simulation.save();
+  return applyContentEdit(ENTITY_TYPES.SIMULATION, simulation, user, "Scenario updated");
 };

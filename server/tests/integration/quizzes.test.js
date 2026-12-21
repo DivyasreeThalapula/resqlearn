@@ -15,7 +15,7 @@ import { startTestServer } from "../helpers/http.js";
 
 let api;
 let n = 0;
-let schoolA, schoolB, superAdmin, adminA, adminB, teacherA, studentA, studentA2, studentB, publicStudent;
+let schoolA, schoolB, superAdmin, superAdmin2, adminA, adminB, teacherA, studentA, studentA2, studentB, publicStudent;
 let globalModule, moduleA, moduleB;
 
 const call = (method, path, cookie, body) => api.request(method, path, { cookie, body });
@@ -33,7 +33,9 @@ const publishedModule = async (as, extra = {}) => {
   assert.equal(created.status, 201, created.text);
   const id = created.body.module.id;
   await call("POST", `/api/modules/${id}/lessons`, as.cookie, { title: "Lesson one", contentType: "text", content: "Text.", estimatedDuration: 5 });
-  assert.equal((await call("PATCH", `/api/modules/${id}/status`, as.cookie, { status: "published" })).status, 200);
+  const reviewer = as === superAdmin ? superAdmin2 : superAdmin;
+  assert.equal((await call("POST", `/api/modules/${id}/review/submit`, as.cookie, {})).status, 200);
+  assert.equal((await call("POST", `/api/modules/${id}/review/approve`, reviewer.cookie, {})).status, 200);
   return id;
 };
 
@@ -63,7 +65,9 @@ const publishedQuiz = async (as, moduleId, { marks = [1], ...settings } = {}) =>
   const quiz = await createQuiz(as, moduleId, settings);
   const questions = [];
   for (const m of marks) questions.push(await addQuestion(as, quiz.id, { marks: m, text: `Question worth ${m} mark(s)?` }));
-  assert.equal((await call("PATCH", `/api/quizzes/${quiz.id}/status`, as.cookie, { status: "published" })).status, 200);
+  const reviewer = as === superAdmin ? superAdmin2 : superAdmin;
+  assert.equal((await call("POST", `/api/quizzes/${quiz.id}/review/submit`, as.cookie, {})).status, 200);
+  assert.equal((await call("POST", `/api/quizzes/${quiz.id}/review/approve`, reviewer.cookie, {})).status, 200);
   return { quiz, questions };
 };
 const start = (as, quizId) => call("POST", `/api/quizzes/${quizId}/attempts`, as.cookie);
@@ -85,6 +89,7 @@ beforeEach(async () => {
   schoolA = await createTestInstitution({ name: "School A" });
   schoolB = await createTestInstitution({ name: "School B" });
   superAdmin = await createTestUser(ROLES.SUPER_ADMIN);
+  superAdmin2 = await createTestUser(ROLES.SUPER_ADMIN);
   adminA = await createTestUser(ROLES.INSTITUTION_ADMIN, { institution: schoolA._id });
   adminB = await createTestUser(ROLES.INSTITUTION_ADMIN, { institution: schoolB._id });
   teacherA = await createTestUser(ROLES.TEACHER, { institution: schoolA._id });
@@ -195,9 +200,10 @@ describe("visibility", () => {
 describe("managing quizzes and questions", () => {
   it("publishing needs a question", async () => {
     const quiz = await createQuiz(adminA, moduleA);
-    assert.equal((await call("PATCH", `/api/quizzes/${quiz.id}/status`, adminA.cookie, { status: "published" })).status, 409);
+    assert.equal((await call("POST", `/api/quizzes/${quiz.id}/review/submit`, adminA.cookie, {})).status, 409);
     await addQuestion(adminA, quiz.id);
-    assert.equal((await call("PATCH", `/api/quizzes/${quiz.id}/status`, adminA.cookie, { status: "published" })).body.quiz.status, "published");
+    assert.equal((await call("POST", `/api/quizzes/${quiz.id}/review/submit`, adminA.cookie, {})).body.quiz.status, "in_review");
+    assert.equal((await call("POST", `/api/quizzes/${quiz.id}/review/approve`, superAdmin.cookie, {})).body.quiz.status, "published");
   });
 
   it("question CRUD keeps totals in step; managers see the answer key", async () => {

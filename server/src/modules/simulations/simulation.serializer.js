@@ -1,4 +1,5 @@
 import { canManageModule } from "../learning/learning.access.js";
+import { serializeGovernance } from "../review/review.service.js";
 
 const id = (value) => (value ? String(value._id ?? value) : null);
 
@@ -16,6 +17,7 @@ export const toPublicSimulation = (simulation, user, extras = {}) => ({
   createdAt: simulation.createdAt,
   updatedAt: simulation.updatedAt,
   canManage: canManageModule(user, simulation),
+  ...serializeGovernance(simulation, user),
   ...extras,
 });
 

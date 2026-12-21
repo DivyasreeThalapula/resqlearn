@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { FullPageLoader } from '../components/ui/FullPageLoader'
 import { ModuleStatusBadge, ScopeBadge } from '../features/learning/components/LearningBadges'
+import { ReviewPanel } from '../features/review/components/ReviewPanel'
 import { simulationsApi } from '../features/simulations/api/simulationsApi'
 import { DraftPreviewModal } from '../features/simulations/components/DraftPreviewModal'
 import { ScenarioManager } from '../features/simulations/components/ScenarioManager'
@@ -51,11 +52,9 @@ function EditSimulation({ simulationId }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [notice, setNotice] = useState(location.state?.notice ?? '')
-  const [actionError, setActionError] = useState('')
   const [publishProblems, setPublishProblems] = useState([])
   const [isEditing, setIsEditing] = useState(false)
   const [confirm, setConfirm] = useState(null) // 'delete' | 'unpublish'
-  const [isPublishing, setIsPublishing] = useState(false)
   const [isSavingScenario, setIsSavingScenario] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [saveNotice, setSaveNotice] = useState('')
@@ -93,26 +92,7 @@ function EditSimulation({ simulationId }) {
   }
 
   const isPublished = simulation.status === 'published'
-
-  const setStatus = async (status) => {
-    setActionError('')
-    setPublishProblems([])
-    setIsPublishing(true)
-    try {
-      const updated = await simulationsApi.setStatus(simulation.id, status)
-      setSimOverride({ ...updated, hasRuns: simulation.hasRuns })
-      setNotice(
-        status === 'published'
-          ? 'Simulation published. Learners can now play it.'
-          : 'Simulation moved back to draft.',
-      )
-    } catch (err) {
-      setActionError(err.message)
-      if (Array.isArray(err.details)) setPublishProblems(err.details)
-    } finally {
-      setIsPublishing(false)
-    }
-  }
+  const isInReview = simulation.status === 'in_review'
 
   const handleSaveScenario = async (payload, unsavedState) => {
     setSaveError('')
@@ -139,7 +119,6 @@ function EditSimulation({ simulationId }) {
         ← Simulations
       </Link>
       {notice && <Alert variant="success">{notice}</Alert>}
-      {actionError && <Alert variant="error">{actionError}</Alert>}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -169,16 +148,12 @@ function EditSimulation({ simulationId }) {
                 Preview draft
               </Button>
             )}
-            <Button variant="secondary" type="button" onClick={() => setIsEditing((v) => !v)}>
+            <Button variant="secondary" type="button" onClick={() => setIsEditing((v) => !v)} disabled={isInReview}>
               {isEditing ? 'Close editor' : 'Edit details'}
             </Button>
-            {isPublished ? (
+            {(isPublished || isInReview) && (
               <Button variant="secondary" type="button" onClick={() => setConfirm('unpublish')}>
                 Move to draft
-              </Button>
-            ) : (
-              <Button type="button" onClick={() => setStatus('published')} isLoading={isPublishing}>
-                Publish
               </Button>
             )}
             {!simulation.hasRuns && (
@@ -189,7 +164,7 @@ function EditSimulation({ simulationId }) {
           </div>
         </div>
 
-        {isEditing && (
+        {isEditing && !isInReview && (
           <div className="mt-6 border-t border-slate-200 pt-6">
             <SimulationForm
               simulation={simulation}
@@ -211,6 +186,7 @@ function EditSimulation({ simulationId }) {
           key={scenarioOverride ? 'saved' : 'initial'}
           scenario={scenario}
           isPublished={isPublished}
+          isInReview={isInReview}
           serverProblems={publishProblems}
           onSave={handleSaveScenario}
           onChange={setDraftScenario}
@@ -219,6 +195,13 @@ function EditSimulation({ simulationId }) {
           saveNotice={saveNotice}
         />
       )}
+
+      <ReviewPanel
+        entityType="simulation"
+        entity={simulation}
+        onUpdated={(updated) => setSimOverride({ ...updated, hasRuns: simulation.hasRuns })}
+        onProblems={setPublishProblems}
+      />
 
       {previewOpen && previewScenario && (
         <DraftPreviewModal

@@ -5,7 +5,10 @@ import { validateBody, validateParams, validateQuery } from "../../middleware/va
 import ApiError from "../../utils/ApiError.js";
 import { ROLES } from "../users/user.roles.js";
 import * as progress from "../progress/progress.controller.js";
+import { ENTITY_TYPES } from "../review/review.constants.js";
+import { createEntityReviewRouter } from "../review/review.routes.js";
 import * as learning from "./learning.controller.js";
+import { toPublicModule } from "./learning.serializer.js";
 import { loadVisibleModule, requireLearner, requireLearningAccess, requireModuleManager } from "./learning.middleware.js";
 import {
   createLessonSchema,
@@ -60,6 +63,7 @@ const createLearningRouter = () => {
   );
   one.delete("/", requireModuleManager, learning.remove);
   one.patch("/status", requireModuleManager, validateBody(moduleStatusSchema), learning.setStatus);
+  one.use("/review", requireModuleManager, createEntityReviewRouter(ENTITY_TYPES.MODULE, "module", toPublicModule));
 
   one.get("/lessons", learning.lessons);
   one.post("/lessons", requireModuleManager, validateBody(createLessonSchema), learning.addLesson);

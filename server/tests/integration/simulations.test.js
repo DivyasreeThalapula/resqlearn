@@ -14,7 +14,7 @@ import { fireScenario } from "../helpers/simulationFixtures.js";
 
 let api;
 let n = 0;
-let schoolA, schoolB, superAdmin, adminA, adminB, teacherA, studentA, studentA2, studentB, publicStudent;
+let schoolA, schoolB, superAdmin, superAdmin2, adminA, adminB, teacherA, studentA, studentA2, studentB, publicStudent;
 let globalModule, moduleA, moduleB;
 
 const call = (method, path, cookie, body) => api.request(method, path, { cookie, body });
@@ -32,7 +32,9 @@ const publishedModule = async (as, extra = {}) => {
   assert.equal(created.status, 201, created.text);
   const id = created.body.module.id;
   await call("POST", `/api/modules/${id}/lessons`, as.cookie, { title: "Lesson one", contentType: "text", content: "Text.", estimatedDuration: 5 });
-  assert.equal((await call("PATCH", `/api/modules/${id}/status`, as.cookie, { status: "published" })).status, 200);
+  const reviewer = as === superAdmin ? superAdmin2 : superAdmin;
+  assert.equal((await call("POST", `/api/modules/${id}/review/submit`, as.cookie, {})).status, 200);
+  assert.equal((await call("POST", `/api/modules/${id}/review/approve`, reviewer.cookie, {})).status, 200);
   return id;
 };
 
@@ -43,7 +45,15 @@ const createSimulation = async (as, moduleId, extra = {}) => {
   return res.body.simulation;
 };
 const saveScenario = (as, simId, scenario = fireScenario()) => call("PUT", `/api/simulations/${simId}/scenes`, as.cookie, scenario);
-const setStatus = (as, simId, status) => call("PATCH", `/api/simulations/${simId}/status`, as.cookie, { status });
+const setStatus = async (as, simId, status) => {
+  if (status === "published") {
+    const reviewer = as === superAdmin ? superAdmin2 : superAdmin;
+    const sub = await call("POST", `/api/simulations/${simId}/review/submit`, as.cookie, {});
+    if (sub.status !== 200) return sub;
+    return call("POST", `/api/simulations/${simId}/review/approve`, reviewer.cookie, {});
+  }
+  return call("PATCH", `/api/simulations/${simId}/status`, as.cookie, { status });
+};
 /** A published simulation with the example scenario. */
 const publishedSimulation = async (as, moduleId, settings = {}, scenario = fireScenario()) => {
   const simulation = await createSimulation(as, moduleId, settings);
@@ -83,6 +93,7 @@ beforeEach(async () => {
   schoolA = await createTestInstitution({ name: "School A" });
   schoolB = await createTestInstitution({ name: "School B" });
   superAdmin = await createTestUser(ROLES.SUPER_ADMIN);
+  superAdmin2 = await createTestUser(ROLES.SUPER_ADMIN);
   adminA = await createTestUser(ROLES.INSTITUTION_ADMIN, { institution: schoolA._id });
   adminB = await createTestUser(ROLES.INSTITUTION_ADMIN, { institution: schoolB._id });
   teacherA = await createTestUser(ROLES.TEACHER, { institution: schoolA._id });

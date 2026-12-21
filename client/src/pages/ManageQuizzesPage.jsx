@@ -45,7 +45,7 @@ export function ManageQuizzesPage() {
       </div>
       <div className="flex flex-col gap-3 md:flex-row md:items-end">
         <div className="flex-1"><TextField label="Search quizzes" type="search" value={search} onChange={reset(setSearch)} /></div>
-        <Select label="Status" className="md:w-36" value={status} onChange={reset(setStatus)} options={[{ value: 'all', label: 'All' }, { value: 'draft', label: 'Draft' }, { value: 'published', label: 'Published' }]} />
+        <Select label="Status" className="md:w-36" value={status} onChange={reset(setStatus)} options={[{ value: 'all', label: 'All' }, { value: 'draft', label: 'Draft' }, { value: 'in_review', label: 'In review' }, { value: 'published', label: 'Published' }]} />
         <Select label="Audience" className="md:w-40" value={scope} onChange={reset(setScope)} options={[{ value: '', label: 'All' }, { value: 'global', label: 'Global' }, { value: 'institution', label: isSuper ? 'Institutions' : 'My institution' }]} />
       </div>
       {error && <Alert variant="error">{error.message}</Alert>}

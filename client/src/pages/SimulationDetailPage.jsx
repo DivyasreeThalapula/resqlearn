@@ -6,6 +6,7 @@ import { FullPageLoader } from '../components/ui/FullPageLoader'
 import { ROLES } from '../constants/roles'
 import { useAuth } from '../features/auth/useAuth'
 import { simulationsApi } from '../features/simulations/api/simulationsApi'
+import { SourceReferencesList } from '../features/review/components/SourceReferencesList'
 import { OutcomeBadge, RunStatusBadge } from '../features/simulations/components/SimulationBadges'
 import { formatDateTime } from '../features/simulations/constants'
 import { useApiData } from '../hooks/useApiData'
@@ -154,6 +155,8 @@ export function SimulationDetailPage() {
           </ul>
         </section>
       )}
+
+      <SourceReferencesList references={simulation.sourceReferences} />
     </div>
   )
 }

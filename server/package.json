@@ -14,7 +14,8 @@
     "create-super-admin": "node scripts/createSuperAdmin.js",
     "db:indexes": "node scripts/syncIndexes.js",
     "privacy:retention": "node scripts/applyRetention.js",
-    "reset-super-admin-password": "node scripts/resetSuperAdminPassword.js"
+    "reset-super-admin-password": "node scripts/resetSuperAdminPassword.js",
+    "seed:starter": "node scripts/seedStarterContent.js"
   },
   "engines": {
     "node": ">=22.12.0"

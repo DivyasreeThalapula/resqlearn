@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { isSafeImageUrl } from "../../utils/mediaUrls.js";
+import { governanceFields } from "../review/governance.schema.js";
 import { CATEGORIES, DIFFICULTIES, LIMITS, MODULE_STATUSES, SCOPES, titleKey } from "./learning.constants.js";
 
 const { ObjectId } = mongoose.Schema.Types;
@@ -43,6 +44,7 @@ const learningModuleSchema = new mongoose.Schema(
     publishedAt: { type: Date, default: null },
     createdBy: { type: ObjectId, ref: "User", required: true },
     updatedBy: { type: ObjectId, ref: "User", required: true },
+    ...governanceFields(),
   },
   {
     timestamps: true,
@@ -74,6 +76,7 @@ learningModuleSchema.pre("validate", function enforceOwnership() {
 learningModuleSchema.index({ institution: 1, titleKey: 1 }, { unique: true });
 learningModuleSchema.index({ status: 1, scope: 1, category: 1 });
 learningModuleSchema.index({ institution: 1, status: 1 });
+learningModuleSchema.index({ starterKey: 1 }, { unique: true, partialFilterExpression: { starterKey: { $type: "string" } } });
 
 const LearningModule =
   mongoose.models.LearningModule ?? mongoose.model("LearningModule", learningModuleSchema);

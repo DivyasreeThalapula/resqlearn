@@ -9,6 +9,7 @@ import { formatMinutes } from '../features/learning/constants'
 import { quizzesApi } from '../features/quizzes/api/quizzesApi'
 import { formatDateTime } from '../features/quizzes/constants'
 import { AttemptStatusBadge, PassBadge } from '../features/quizzes/components/QuizBadges'
+import { SourceReferencesList } from '../features/review/components/SourceReferencesList'
 import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
@@ -137,6 +138,8 @@ export function QuizDetailPage() {
           </ul>
         </section>
       )}
+
+      <SourceReferencesList references={quiz.sourceReferences} />
     </div>
   )
 }

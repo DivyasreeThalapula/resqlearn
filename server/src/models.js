@@ -15,6 +15,8 @@ import User from "./modules/users/user.model.js";
 import Class from "./modules/classes/class.model.js";
 import JoinCode from "./modules/classes/joinCode.model.js";
 import JoinRequest from "./modules/classes/joinRequest.model.js";
+import ContentRevision from "./modules/review/contentRevision.model.js";
+import ReviewComment from "./modules/review/reviewComment.model.js";
 
 
 export const models = Object.freeze([
@@ -32,4 +34,6 @@ export const models = Object.freeze([
   Class,
   JoinCode,
   JoinRequest,
+  ContentRevision,
+  ReviewComment,
 ]);

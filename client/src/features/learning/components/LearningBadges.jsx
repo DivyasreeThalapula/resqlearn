@@ -15,8 +15,15 @@ export function DifficultyBadge({ difficulty }) {
   return <Badge tone="blue">{labelOf(DIFFICULTIES, difficulty)}</Badge>
 }
 
+const STATUS_STYLES = {
+  published: { tone: 'green', label: 'Published' },
+  in_review: { tone: 'blue', label: 'In review' },
+  draft: { tone: 'gray', label: 'Draft' },
+}
+
 export function ModuleStatusBadge({ status }) {
-  return <Badge tone={status === 'published' ? 'green' : 'gray'}>{status === 'published' ? 'Published' : 'Draft'}</Badge>
+  const item = STATUS_STYLES[status] ?? STATUS_STYLES.draft
+  return <Badge tone={item.tone}>{item.label}</Badge>
 }
 
 export function ScopeBadge({ scope }) {

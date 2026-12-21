@@ -44,6 +44,7 @@ const makeChoice = (defaultTarget = '') => ({
 export function ScenarioManager({
   scenario,
   isPublished,
+  isInReview = false,
   serverProblems = [],
   onSave,
   onChange,
@@ -51,6 +52,7 @@ export function ScenarioManager({
   saveError,
   saveNotice,
 }) {
+  const isReadOnly = isPublished || isInReview
   const scenes = scenario.scenes ?? []
   const [selectedKey, setSelectedKey] = useState(() => scenario.startScene || scenes[0]?.key || null)
   const [localState, setLocalState] = useState(scenario)
@@ -203,7 +205,7 @@ export function ScenarioManager({
             Build decision scenes and endings, connect choices to destinations, and set the starting scene.
           </p>
         </div>
-        {!isPublished && (
+        {!isReadOnly && (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" type="button" onClick={() => addScene(SCENE_TYPES.DECISION)} disabled={activeScenes.length >= L.scenesMax}>
               + Decision scene
@@ -218,6 +220,9 @@ export function ScenarioManager({
         )}
       </div>
 
+      {isInReview && (
+        <Alert variant="info">This simulation is in review. Return it to draft before editing its scenes or choices.</Alert>
+      )}
       {isPublished && (
         <Alert variant="info">Move this simulation back to draft before editing its scenes or choices.</Alert>
       )}
@@ -238,7 +243,7 @@ export function ScenarioManager({
       <div className="max-w-sm">
         <Select
           label="Starting scene"
-          disabled={isPublished}
+          disabled={isReadOnly}
           value={localState.startScene ?? ''}
           onChange={(e) => updateScenario((prev) => ({ ...prev, startScene: e.target.value || null }))}
           options={[
@@ -296,7 +301,7 @@ export function ScenarioManager({
                 <h3 className="text-base font-semibold text-slate-900">
                   {activeScene.type === SCENE_TYPES.ENDING ? 'Ending scene' : 'Decision scene'}: {activeScene.key}
                 </h3>
-                {!isPublished && (
+                {!isReadOnly && (
                   <Button variant="secondary" type="button" className="text-red-700" onClick={() => removeScene(activeScene.key)}>
                     Delete scene
                   </Button>
@@ -316,14 +321,14 @@ export function ScenarioManager({
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextField
                   label="Scene title"
-                  disabled={isPublished}
+                  disabled={isReadOnly}
                   value={activeScene.title}
                   onChange={(e) => updateScene(activeScene.key, { title: e.target.value })}
                   maxLength={L.sceneTitleMax}
                 />
                 <TextField
                   label="Scene key (slug)"
-                  disabled={isPublished}
+                  disabled={isReadOnly}
                   value={activeScene.key}
                   onChange={(e) => updateScene(activeScene.key, { key: e.target.value })}
                   maxLength={40}
@@ -332,7 +337,7 @@ export function ScenarioManager({
 
               <TextArea
                 label="Scene narrative"
-                disabled={isPublished}
+                disabled={isReadOnly}
                 rows={3}
                 value={activeScene.text}
                 onChange={(e) => updateScene(activeScene.key, { text: e.target.value })}
@@ -347,14 +352,14 @@ export function ScenarioManager({
                 <div className="space-y-3 border-t border-slate-200 pt-4">
                   <Select
                     label="Ending outcome"
-                    disabled={isPublished}
+                    disabled={isReadOnly}
                     value={activeScene.outcome ?? 'safe'}
                     onChange={(e) => updateScene(activeScene.key, { outcome: e.target.value })}
                     options={SAFETY_RATINGS.map((r) => ({ value: r, label: SAFETY_RATING_LABELS[r] }))}
                   />
                   <TextArea
                     label="Debrief"
-                    disabled={isPublished}
+                    disabled={isReadOnly}
                     rows={3}
                     value={activeScene.debrief ?? ''}
                     onChange={(e) => updateScene(activeScene.key, { debrief: e.target.value })}
@@ -367,7 +372,7 @@ export function ScenarioManager({
                     <h4 className="text-sm font-semibold text-slate-900">
                       Choices ({(activeScene.choices ?? []).length}/{L.choicesMax})
                     </h4>
-                    {!isPublished && (
+                    {!isReadOnly && (
                       <Button
                         variant="secondary"
                         type="button"
@@ -383,7 +388,7 @@ export function ScenarioManager({
                     <div key={choice.id ?? `${activeScene.key}-choice-${idx}`} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Choice {idx + 1}</span>
-                        {!isPublished && (
+                        {!isReadOnly && (
                           <button
                             type="button"
                             onClick={() => removeChoice(activeScene.key, idx)}
@@ -396,7 +401,7 @@ export function ScenarioManager({
 
                       <TextField
                         label="Choice text"
-                        disabled={isPublished}
+                        disabled={isReadOnly}
                         value={choice.text}
                         onChange={(e) => updateChoice(activeScene.key, idx, { text: e.target.value })}
                         maxLength={L.choiceTextMax}
@@ -405,14 +410,14 @@ export function ScenarioManager({
                       <div className="grid gap-3 sm:grid-cols-3">
                         <Select
                           label="Next scene"
-                          disabled={isPublished}
+                          disabled={isReadOnly}
                           value={choice.nextScene}
                           onChange={(e) => updateChoice(activeScene.key, idx, { nextScene: e.target.value })}
                           options={destinationOptions}
                         />
                         <Select
                           label="Safety rating"
-                          disabled={isPublished}
+                          disabled={isReadOnly}
                           value={choice.safetyRating}
                           onChange={(e) => updateChoice(activeScene.key, idx, { safetyRating: e.target.value })}
                           options={SAFETY_RATINGS.map((r) => ({ value: r, label: SAFETY_RATING_LABELS[r] }))}
@@ -420,7 +425,7 @@ export function ScenarioManager({
                         <TextField
                           label="Points"
                           type="number"
-                          disabled={isPublished}
+                          disabled={isReadOnly}
                           min={0}
                           max={L.pointsMax}
                           value={choice.points}
@@ -430,7 +435,7 @@ export function ScenarioManager({
 
                       <TextArea
                         label="Feedback shown after choosing"
-                        disabled={isPublished}
+                        disabled={isReadOnly}
                         rows={2}
                         value={choice.feedback}
                         onChange={(e) => updateChoice(activeScene.key, idx, { feedback: e.target.value })}

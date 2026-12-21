@@ -4,8 +4,11 @@ import authorize from "../../middleware/authorize.js";
 import rejectProtectedFields from "../../middleware/rejectProtectedFields.js";
 import { validateBody, validateParams, validateQuery } from "../../middleware/validate.js";
 import { requireLearner, requireLearningAccess } from "../learning/learning.middleware.js";
+import { ENTITY_TYPES } from "../review/review.constants.js";
+import { createEntityReviewRouter } from "../review/review.routes.js";
 import { ROLES } from "../users/user.roles.js";
 import * as quizzes from "./quiz.controller.js";
+import { toPublicQuiz } from "./quiz.serializer.js";
 import * as attempts from "./quizAttempt.controller.js";
 import { loadVisibleQuiz, requireQuizManager } from "./quiz.middleware.js";
 import {
@@ -46,6 +49,7 @@ export const createQuizRouter = () => {
   one.patch("/", requireQuizManager, serverDecides(["learningModule"]), validateBody(updateQuizSchema), quizzes.update);
   one.delete("/", requireQuizManager, quizzes.remove);
   one.patch("/status", requireQuizManager, validateBody(quizStatusSchema), quizzes.setStatus);
+  one.use("/review", requireQuizManager, createEntityReviewRouter(ENTITY_TYPES.QUIZ, "quiz", toPublicQuiz));
 
   one.get("/questions", requireQuizManager, quizzes.questions);
   one.post("/questions", requireQuizManager, validateBody(createQuestionSchema), quizzes.addQuestion);
