@@ -4,12 +4,15 @@ import { AppLayout } from '../layouts/AppLayout'
 import { RouteErrorPage } from '../features/errors/RouteErrorPage'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { AcceptPrivacyNoticePage } from '../pages/AcceptPrivacyNoticePage'
+import { AssignmentsPage } from '../pages/AssignmentsPage'
+import { CertificatesPage } from '../pages/CertificatesPage'
 import { ChangePasswordPage } from '../pages/ChangePasswordPage'
 import { CreateInstitutionPage } from '../pages/CreateInstitutionPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { InstitutionDetailPage } from '../pages/InstitutionDetailPage'
 import { InstitutionReportsPage } from '../pages/InstitutionReportsPage'
 import { LearnPage } from '../pages/LearnPage'
+import { LearnerHomePage } from '../pages/LearnerHomePage'
 import { LessonPage } from '../pages/LessonPage'
 import { ManageModulesPage } from '../pages/ManageModulesPage'
 import { ModuleEditorPage } from '../pages/ModuleEditorPage'
@@ -29,6 +32,7 @@ import { SimulationResultsPage } from '../pages/SimulationResultsPage'
 import { SimulationRunPage } from '../pages/SimulationRunPage'
 import { SimulationsPage } from '../pages/SimulationsPage'
 import { SuperAdminReportsPage } from '../pages/SuperAdminReportsPage'
+import { VerifyCertificatePage } from '../pages/VerifyCertificatePage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PrivacyNoticePage } from '../pages/PrivacyNoticePage'
@@ -44,6 +48,8 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <Navigate to="/dashboard" replace /> },
       { path: '/privacy', element: <PrivacyNoticePage /> },
+      { path: '/verify', element: <VerifyCertificatePage /> },
+      { path: '/verify/:code', element: <VerifyCertificatePage /> },
       {
         element: <PublicOnlyRoute />,
         children: [
@@ -70,6 +76,9 @@ export const router = createBrowserRouter([
             element: <AppLayout />,
             children: [
               { path: '/dashboard', element: <DashboardPage /> },
+              { path: '/learner-home', element: <LearnerHomePage /> },
+              { path: '/assignments', element: <AssignmentsPage /> },
+              { path: '/certificates', element: <CertificatesPage /> },
               { path: '/profile', element: <ProfilePage /> },
               { path: '/learn', element: <LearnPage /> },
               { path: '/learn/:moduleId', element: <ModulePage /> },

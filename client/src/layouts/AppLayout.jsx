@@ -8,9 +8,17 @@ import { SiteFooter } from '../features/privacy/components/SiteFooter'
 
 const navItems = (role) => [
   { to: '/dashboard', label: role === ROLES.SUPER_ADMIN ? 'Institutions' : role === ROLES.INSTITUTION_ADMIN ? 'My institution' : 'Home' },
+  ...(role === ROLES.STUDENT || role === ROLES.TEACHER
+    ? [
+        { to: '/learner-home', label: 'Learner home' },
+        { to: '/assignments', label: 'Assignments' },
+        { to: '/certificates', label: 'Certificates' },
+      ]
+    : []),
   { to: '/learn', label: 'Learn' },
   { to: '/quizzes', label: 'Quizzes' },
   { to: '/simulations', label: 'Simulations' },
+  ...(role === ROLES.INSTITUTION_ADMIN ? [{ to: '/assignments', label: 'Assignments' }] : []),
   ...(role === ROLES.SUPER_ADMIN || role === ROLES.INSTITUTION_ADMIN
     ? [
         { to: '/manage/modules', label: 'Manage modules' },
