@@ -8,6 +8,7 @@ import { ChangePasswordPage } from '../pages/ChangePasswordPage'
 import { CreateInstitutionPage } from '../pages/CreateInstitutionPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { InstitutionDetailPage } from '../pages/InstitutionDetailPage'
+import { InstitutionReportsPage } from '../pages/InstitutionReportsPage'
 import { LearnPage } from '../pages/LearnPage'
 import { LessonPage } from '../pages/LessonPage'
 import { ManageModulesPage } from '../pages/ManageModulesPage'
@@ -27,6 +28,7 @@ import { SimulationHistoryPage } from '../pages/SimulationHistoryPage'
 import { SimulationResultsPage } from '../pages/SimulationResultsPage'
 import { SimulationRunPage } from '../pages/SimulationRunPage'
 import { SimulationsPage } from '../pages/SimulationsPage'
+import { SuperAdminReportsPage } from '../pages/SuperAdminReportsPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PrivacyNoticePage } from '../pages/PrivacyNoticePage'
@@ -38,12 +40,9 @@ import { PublicOnlyRoute } from '../routes/PublicOnlyRoute'
 
 export const router = createBrowserRouter([
   {
-    // Any page that crashes (or fails to load after a deployment) shows a
-    // friendly screen with Reload and Go to home, instead of a blank page.
     errorElement: <RouteErrorPage />,
     children: [
       { path: '/', element: <Navigate to="/dashboard" replace /> },
-      // Public, signed in or not: linked from sign-up and every page footer.
       { path: '/privacy', element: <PrivacyNoticePage /> },
       {
         element: <PublicOnlyRoute />,
@@ -61,7 +60,6 @@ export const router = createBrowserRouter([
         element: <ProtectedRoute />,
         children: [
           {
-            // Focused screen for accounts whose password was set by an administrator.
             element: <AuthLayout />,
             children: [
               { path: '/change-password', element: <ChangePasswordPage /> },
@@ -85,7 +83,6 @@ export const router = createBrowserRouter([
               { path: '/simulation-runs', element: <SimulationHistoryPage /> },
               { path: '/simulation-runs/:runId', element: <SimulationRunPage /> },
               {
-                // Module management: super admins and institution admins. The API enforces this too.
                 element: <ProtectedRoute roles={[ROLES.SUPER_ADMIN, ROLES.INSTITUTION_ADMIN]} />,
                 children: [
                   { path: '/manage/modules', element: <ManageModulesPage /> },
@@ -100,14 +97,15 @@ export const router = createBrowserRouter([
                   { path: '/manage/simulations/:simulationId', element: <SimulationEditorPage /> },
                   { path: '/manage/simulations/:simulationId/results', element: <SimulationResultsPage /> },
                   { path: '/manage/review', element: <ReviewQueuePage /> },
+                  { path: '/manage/reports', element: <InstitutionReportsPage /> },
                 ],
               },
               {
-                // Super admin only. The API enforces this too; this just hides the pages.
                 element: <ProtectedRoute roles={[ROLES.SUPER_ADMIN]} />,
                 children: [
                   { path: '/institutions/new', element: <CreateInstitutionPage /> },
                   { path: '/institutions/:id', element: <InstitutionDetailPage /> },
+                  { path: '/reports/platform', element: <SuperAdminReportsPage /> },
                 ],
               },
             ],

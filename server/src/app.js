@@ -18,6 +18,7 @@ import {
   createClassJoinRouter,
   createInstitutionClassRouter,
 } from "./modules/classes/class.routes.js";
+import createReportRouter from "./modules/reports/report.routes.js";
 
 import createLearningRouter from "./modules/learning/learning.routes.js";
 import createPrivacyRouter from "./modules/privacy/privacy.routes.js";
@@ -123,6 +124,7 @@ const createApp = ({
   // router, which lets teachers read their own classes, is reached.
   app.use("/api/institutions/:id/classes", createInstitutionClassRouter());
   app.use("/api/institutions", createInstitutionRouter());
+  app.use("/api/reports", createReportRouter());
   app.use("/api/classes", createClassJoinRouter({ joinLimit: rateLimits.joinCode }));
 
   app.use("/api/users", createUserRouter());
