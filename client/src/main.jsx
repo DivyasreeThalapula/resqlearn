@@ -4,6 +4,9 @@ import { RouterProvider } from 'react-router-dom'
 import './index.css'
 import { router } from './app/router'
 import { AuthProvider } from './features/auth/context/AuthProvider'
+import { I18nProvider } from './i18n/I18nProvider'
+import { OfflineProvider } from './features/offline/OfflineProvider'
+import { registerServiceWorker } from './features/offline/registerServiceWorker'
 import { reloadOnceForNewVersion } from './features/errors/staleBuild'
 
 // Vite fires this when a page's code can't be loaded, usually because a new
@@ -16,7 +19,14 @@ window.addEventListener('vite:preloadError', (event) => {
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <AuthProvider>
-      <RouterProvider router={router} />
+      <I18nProvider>
+        <OfflineProvider>
+          <RouterProvider router={router} />
+        </OfflineProvider>
+      </I18nProvider>
     </AuthProvider>
   </StrictMode>,
 )
+
+// Installable app and offline start-up (issue #15). Production builds only.
+registerServiceWorker()

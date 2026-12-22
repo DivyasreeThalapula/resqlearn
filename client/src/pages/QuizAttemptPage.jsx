@@ -1,4 +1,6 @@
 import { useCallback, useState } from 'react'
+import { RequiresConnection } from '../features/offline/RequiresConnection'
+import { useOffline } from '../features/offline/useOffline'
 import { Link, useParams } from 'react-router-dom'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
@@ -23,6 +25,8 @@ function TakeQuiz({ attempt, quizTitle, onFinished }) {
   const answeredCount = attempt.questions.filter((q) => answers[q.id]).length
   const total = attempt.questions.length
 
+  // Answers are saved and marked on the server, so this needs a connection (issue #15).
+  const { online } = useOffline()
   const submit = useCallback(async () => {
     setIsSubmitting(true)
     setError('')
@@ -95,7 +99,7 @@ function TakeQuiz({ attempt, quizTitle, onFinished }) {
         <h1 id="question-text" className="mt-2 text-xl font-semibold whitespace-pre-line text-slate-900">
           {question.text}
         </h1>
-        <fieldset className="mt-5 space-y-3" disabled={isSubmitting}>
+        <fieldset className="mt-5 space-y-3" disabled={isSubmitting || !online}>
           <legend className="sr-only">Choose one answer</legend>
           {question.options.map((option, i) => {
             const checked = answers[question.id] === option.id
@@ -117,6 +121,7 @@ function TakeQuiz({ attempt, quizTitle, onFinished }) {
         </p>
       </section>
 
+      <RequiresConnection />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="secondary" onClick={() => setIndex((i) => i - 1)} disabled={index === 0}>
           ← Previous
@@ -127,7 +132,7 @@ function TakeQuiz({ attempt, quizTitle, onFinished }) {
               Next →
             </Button>
           )}
-          <Button onClick={() => setConfirming(true)} isLoading={isSubmitting} loadingText="Submitting…">
+          <Button onClick={() => setConfirming(true)} isLoading={isSubmitting} loadingText="Submitting…" disabled={!online}>
             Submit quiz
           </Button>
         </div>

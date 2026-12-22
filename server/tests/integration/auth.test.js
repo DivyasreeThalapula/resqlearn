@@ -42,7 +42,7 @@ describe("POST /api/auth/register", () => {
     assert.equal(res.status, 201);
     assert.equal(res.body.success, true);
     assert.deepEqual(Object.keys(res.body.user).sort(), [
-      "createdAt", "email", "id", "institution", "isActive", "mustChangePassword", "name", "privacy", "role", "updatedAt",
+      "createdAt", "email", "id", "institution", "isActive", "mustChangePassword", "name", "preferences", "privacy", "role", "security", "updatedAt",
     ]);
     assert.equal(res.body.user.role, ROLES.STUDENT);
     assert.equal(res.body.user.mustChangePassword, false, "people who choose their own password aren't forced to change it");

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isSafeImageUrl, isSafeVideoUrl } from "../../utils/mediaUrls.js";
 import { objectIdSchema, paginationQuerySchema, searchField } from "../../utils/queryParams.js";
-import { atLeastOneField, clearable, collapseSpaces } from "../../utils/schemaHelpers.js";
+import { atLeastOneField, clearable, collapseSpaces, languageField } from "../../utils/schemaHelpers.js";
 import { sourceReferencesField } from "../review/review.schemas.js";
 import { PROTECTED_GOVERNANCE_FIELDS } from "../review/review.service.js";
 import { CATEGORIES, CONTENT_TYPES, DIFFICULTIES, LIMITS, lessonContentIssues, SCOPES } from "./learning.constants.js";
@@ -65,6 +65,7 @@ const moduleFields = {
   thumbnailUrl: clearable(imageUrl),
   learningObjectives: objectives.optional(),
   sourceReferences: sourceReferencesField.optional(),
+  language: languageField.optional(),
 };
 
 /** Institution admins: the module always belongs to their own institution (set by the server). */
@@ -108,6 +109,7 @@ export const updateModuleSchema = z
     thumbnailUrl: moduleFields.thumbnailUrl,
     learningObjectives: objectives.optional(),
     sourceReferences: sourceReferencesField.optional(),
+    language: languageField.optional(),
   })
   .strict()
   .refine(...atLeastOneField);
@@ -125,6 +127,7 @@ export const listModulesQuerySchema = paginationQuerySchema
     scope: z.enum(Object.values(SCOPES), { error: "Scope must be global or institution" }).optional(),
     status: z.enum(["draft", "in_review", "published", "all"], { error: "Status must be draft, in_review, published or all" }).default("all"),
     institution: objectIdSchema.optional(),
+    language: languageField.optional(),
   })
   .strict();
 

@@ -112,6 +112,9 @@ Open http://localhost:5173. In development the frontend calls `/api/...` on its 
 | `PUBLIC_REGISTRATION` | no | `adults_only` | `adults_only` (sign-up requires confirming 18 or over) or `closed`; see [PRIVACY.md](PRIVACY.md) |
 | `REQUIRE_GUARDIAN_CONSENT` | no | `false` | `true` blocks institution students who may be under 18 until an admin records guardian consent |
 | `DEACTIVATED_ACCOUNT_RETENTION_DAYS` | no | `365` (placeholder) | Days a deactivated account is kept before `privacy:retention` anonymises it (30–3650) |
+| `EMAIL_ADAPTER` | no | `mock` (development and tests), `disabled` (production) | How emails are sent: `mock` keeps them in memory (never allowed in production), `disabled` sends nothing. A real provider is a pending decision (D8); see [Email](#email-verification-and-password-reset) |
+| `EMAIL_FROM` | no | `ResQLearn <no-reply@resqlearn.invalid>` | Sender shown on emails, once a provider is added |
+| `MFA_ENCRYPTION_KEY` | **yes in production** | derived from `JWT_SECRET` outside production | 32 random bytes, base64-encoded. Encrypts two-step sign-in secrets (AES-256-GCM). Changing it makes every enrolled authenticator unreadable; see [DEPLOYMENT.md](DEPLOYMENT.md#two-step-sign-in-key) |
 
 The server validates these at startup and refuses to start, listing what is wrong (names only, never values), if anything is missing or invalid.
 
@@ -143,6 +146,28 @@ Never commit `server/.env`. It is ignored by git; only `server/.env.example` (no
 - **Choose your own password at first login.** Accounts whose password an admin chose (new members, the first admin created with an institution, and every reset) have `mustChangePassword: true`. They can still log in, but every route except `GET /api/auth/me`, `POST /api/auth/logout` and `PATCH /api/auth/password` answers **403** with `"code": "PASSWORD_CHANGE_REQUIRED"`, and the app shows the "Choose a new password" screen. Public sign-ups and super admins choose their own password and are never flagged. Accounts created before this feature are not flagged.
 - **Super admin recovery.** Super admins can't be reset through the API. Run `npm run reset-super-admin-password --prefix server` on a trusted machine: it asks for the email and a hidden new password, and ends that account's sessions.
 
+### Email: verification and password reset
+
+Emails go through a small provider-independent interface (`server/src/modules/email/`). Two adapters exist: `mock` (development and tests; messages are kept in memory and never leave the server) and `disabled`. **No email provider has been chosen yet (D8)**, so production runs with `disabled`: no email is sent, the app hides "Forgot password?" and the verification banner, and resending a verification link answers **503**. (Forgot password still answers its usual `202`, so the response never depends on the account or the setup.) Adding a provider means writing one adapter with a `send({ to, from, subject, text, html })` method and selecting it with `EMAIL_ADAPTER`.
+
+- **Verification.** New public sign-ups get a link valid for 24 hours. Unverified accounts can still use the app; a banner offers to resend the link (3 per hour per user). Accounts created before this feature, and accounts created by institutions, are not asked to verify.
+- **Forgot password** (`POST /api/auth/password/forgot`). The answer is always `202` with the same message, whether or not the account exists, and the email is prepared after the response is sent, so the timing reveals nothing either. 5 requests per 15 minutes per IP address + email.
+- **Reset links** are valid for **1 hour** and work **once**. Requesting a new link cancels the earlier ones. A successful reset ends every session of the account (including the current one), clears any "must change password" flag, and counts as email verification.
+- **Tokens.** 32 random bytes from the operating system's secure generator. Only a SHA-256 hash is stored, and MongoDB deletes expired tokens automatically (TTL index). Links carry the token after `#`, so it is never sent to the server in a page request or kept in server or proxy logs; the page removes it from the address bar straight away. Raw tokens are never logged, and emails in logs are masked (`a***@example.com`).
+- **Audit log:** `EMAIL_VERIFICATION_SENT`, `EMAIL_VERIFIED`, `PASSWORD_RESET_REQUESTED` (only for real accounts), `PASSWORD_RESET_COMPLETED`.
+
+### Two-step sign-in (admins)
+
+Institution admins can turn on two-step sign-in with an authenticator app (TOTP: 6-digit codes that change every 30 seconds, RFC 6238). **Super admins must use it**: until they set it up, every route except their profile, sign-out and the setup itself answers **403** with `"code": "MFA_SETUP_REQUIRED"`, and the app opens the setup screen.
+
+1. **Setup** (Profile → Two-step sign-in, or `/mfa/setup`). The app shows the key once, as text and as an `otpauth://` link (there is no QR code yet). After a correct code from the app, two-step sign-in is on and **10 recovery codes** are shown once. Turning it on ends the account's other sessions.
+2. **Signing in.** After the password, the server sets only a short-lived challenge cookie (`resq_mfa`, 5 minutes, `Path=/api/auth/mfa`), not a session. `POST /api/auth/mfa/challenge` with a current code or an unused recovery code then starts the session. A challenge token is not a session token and the other way round (different audiences), and sessions of an account with two-step sign-in must carry the `mfa` claim, so no route accepts a password-only session.
+3. **Recovery codes** work once each and are stored only as hashes. New codes (which replace all old ones) need a current authenticator code.
+4. **Turning it off** (institution admins only) needs the current password **and** a current authenticator code. Super admins can't turn it off.
+5. **Lost authenticator and recovery codes:** run `npm run reset-mfa --prefix server` on a trusted machine. It removes two-step sign-in from one account and ends its sessions; a super admin is then asked to set it up again at the next sign-in.
+
+The authenticator secret is encrypted with AES-256-GCM (`MFA_ENCRYPTION_KEY`) and is never returned again after setup. A code can't be used twice. Wrong codes are limited to 5 per 15 minutes per account. Audit log: `MFA_ENROLLMENT_STARTED`, `MFA_ENABLED`, `MFA_VERIFIED`, `MFA_VERIFICATION_FAILED`, `MFA_RECOVERY_CODE_USED`, `MFA_RECOVERY_CODES_REGENERATED`, `MFA_DISABLED`.
+
 If the frontend and API are ever deployed on **different sites** (e.g. `app.vercel.app` and `api.onrender.com`), set `COOKIE_SAME_SITE=none` (which forces `Secure`) and add CSRF protection. Serving both from one domain, with the API under `/api`, keeps the simpler and safer `lax` setting.
 
 ### Endpoints
@@ -156,6 +181,18 @@ If the frontend and API are ever deployed on **different sites** (e.g. `app.verc
 | GET | `/api/auth/me` | cookie | Current user, with `mustChangePassword` and `institutionName` |
 | PATCH | `/api/auth/password` | cookie | Change your password `{ currentPassword, newPassword }`; ends other sessions |
 | POST | `/api/auth/sessions/revoke` | cookie | Sign out of all other devices |
+| PATCH | `/api/auth/preferences` | cookie | `{ language?, dataSaver? }` saves the interface language and data saver |
+| GET | `/api/auth/capabilities` | – | `{ email: true/false }`: whether emails can be sent |
+| POST | `/api/auth/password/forgot` | – | `{ email }`; always `202` with the same message |
+| POST | `/api/auth/password/reset` | – | `{ token, newPassword }`; ends every session |
+| POST | `/api/auth/email/verify` | – | `{ token }` |
+| POST | `/api/auth/email/resend` | cookie | Send a new verification link |
+| POST | `/api/auth/mfa/challenge` | `resq_mfa` cookie | `{ code }` or `{ recoveryCode }`; starts the session |
+| GET | `/api/auth/mfa` | cookie | Two-step sign-in status and recovery codes left |
+| POST | `/api/auth/mfa/setup` | cookie (admins) | Start setup; returns the key once |
+| POST | `/api/auth/mfa/enable` | cookie (admins) | `{ code }`; returns the recovery codes once |
+| POST | `/api/auth/mfa/disable` | cookie (institution admins) | `{ password, code }` |
+| POST | `/api/auth/mfa/recovery-codes` | cookie (admins) | `{ code }`; replaces the recovery codes |
 
 **Register**
 
@@ -302,7 +339,7 @@ POST /api/institutions
 
 ### Rate limits
 
-Students in one school usually share a single public IP address, so limits are counted **per signed-in user** wherever possible. Every number below except the password-change limit can be changed with the environment variables listed above.
+Students in one school usually share a single public IP address, so limits are counted **per signed-in user** wherever possible. The first four numbers below can be changed with the environment variables listed above; the others are fixed.
 
 | Limit | Default | Counted per |
 | --- | --- | --- |
@@ -311,6 +348,10 @@ Students in one school usually share a single public IP address, so limits are c
 | Failed logins | 10 per 15 minutes | IP address + email |
 | Registrations | 50 per hour | IP address |
 | Wrong current password when changing your password | 5 per 15 minutes | user |
+| Forgot password | 5 per 15 minutes | IP address + email |
+| Wrong or used reset and verification links | 20 per 15 minutes | IP address |
+| Resending the verification email | 3 per hour | user |
+| Wrong two-step codes (sign-in, enabling, disabling, new recovery codes) | 5 per 15 minutes | account |
 
 - A request counts as signed in only if its login cookie carries a correctly signed token. Only the signature is checked, with no database lookup, so a forged or expired cookie counts as signed out.
 - `/api/health` is never limited.
@@ -567,6 +608,33 @@ The 409 lists every problem in `details`, and each message names its scene, for 
 | GET | `/api/simulation-runs/:runId` | owner, their institution's admin, super admin | In progress: the current scene and past steps. Finished: full result |
 | POST | `/api/simulation-runs/:runId/choices` | owner | `{ choiceId, revision }`: take one step |
 
+## Languages
+
+The interface text lives in translation files (`client/src/i18n/locales/<code>.json`), and missing words fall back to English. Each person's language is saved on their account (`preferences.language`) and, before signing in, in the browser. Modules and quizzes have a `language` (default `en`; content created before this counts as English), and the module and quiz lists can be filtered by it (`?language=en`).
+
+**Only English is available.** Which Indian languages to add, and who translates and reviews them, is a pending decision (D9). Adding one takes:
+
+1. its code in `server/src/config/languages.js` and `client/src/i18n/languages.js` (the language switcher appears once there are two);
+2. a translated `client/src/i18n/locales/<code>.json`;
+3. translated content, created with that language.
+
+Translation coverage today: the app's frame (navigation, header, footer), sign-in and the new account pages (password reset, verification, two-step sign-in, preferences) and the offline screens. The other pages still have their English text in the components and need to be moved to the translation files before a second language is added.
+
+## Offline use and installing the app
+
+ResQLearn can be installed on a phone or computer (web app manifest and icons) and opened without a connection.
+
+- **Saved modules.** Learners can save a published module ("Save for offline") and read it later under **Saved for offline** (`/offline`), even when the server can't be reached. Copies are kept in the browser's IndexedDB, separately for each account, and are removed when the person signs out.
+- **Progress made offline** is queued with the time it happened and sent to `POST /api/progress/sync` when the connection returns (also retried every minute and on demand). The server applies each change at most once and keeps the **latest change for each lesson**, so resending, duplicates and changes arriving out of order are safe; changes for modules the learner can no longer see are rejected. A banner shows when the app is offline and how many changes are waiting.
+- **Quizzes and simulations need a connection.** They are scored and checked by the server, so the app disables their buttons while offline.
+- **Data saver** (Profile → Preferences): images and videos in lessons load only when tapped.
+- **What is cached.** The service worker (`client/public/sw.js`, production builds only) keeps only the app's own files. It never stores API responses, and every `/api` response says `Cache-Control: no-store`, so no browser or shared cache keeps learner data or sign-in responses.
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| GET | `/api/modules/:id/offline` | cookie (learners) | The module, its lessons and your progress, for saving |
+| POST | `/api/progress/sync` | cookie (learners) | `{ changes: [{ id, moduleId, lessonId, action: "complete" \| "uncomplete", occurredAt }] }` (1–200); answers each change with `applied`, `duplicate`, `stale` or `rejected` |
+
 ## Privacy, consent and data deletion
 
 > The notice and the privacy settings are **drafts awaiting review by a privacy adviser**; nothing here is a claim of legal compliance. See [PRIVACY.md](PRIVACY.md) for the details and the list of open decisions.
@@ -598,6 +666,7 @@ Run from the project root:
 | `npm test` | Run all backend and frontend tests |
 | `npm run create-super-admin --prefix server` | Create a super admin (asks for the password without showing it) |
 | `npm run reset-super-admin-password --prefix server` | Reset a super admin's password and end its sessions |
+| `npm run reset-mfa --prefix server` | Remove two-step sign-in from one account (lost authenticator) and end its sessions |
 | `npm run db:indexes --prefix server` | Create any missing database indexes (never drops any); runs on every deploy |
 | `npm run privacy:retention --prefix server` | List deactivated accounts past the retention period; `-- --apply` anonymises them |
 

@@ -62,6 +62,18 @@ export const setPasswordChangeRequiredHandler = (handler) => {
 
 export const PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED'
 
+let onMfaSetupRequired = null
+
+/** Registers what to do when the API says two-step verification must be set up first (403 MFA_SETUP_REQUIRED). */
+export const setMfaSetupRequiredHandler = (handler) => {
+  onMfaSetupRequired = handler
+  return () => {
+    if (onMfaSetupRequired === handler) onMfaSetupRequired = null
+  }
+}
+
+export const MFA_SETUP_REQUIRED = 'MFA_SETUP_REQUIRED'
+
 const UNREACHABLE_MESSAGE = "Can't reach the server. Check your connection and try again."
 
 apiClient.interceptors.response.use(
@@ -91,6 +103,9 @@ apiClient.interceptors.response.use(
     }
     if (status === 403 && data?.code === PASSWORD_CHANGE_REQUIRED) {
       onPasswordChangeRequired?.()
+    }
+    if (status === 403 && data?.code === MFA_SETUP_REQUIRED) {
+      onMfaSetupRequired?.()
     }
 
     const requestId = typeof data?.requestId === 'string' ? data.requestId : null

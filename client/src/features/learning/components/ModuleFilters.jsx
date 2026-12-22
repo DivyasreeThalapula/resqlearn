@@ -1,5 +1,6 @@
 import { Select } from '../../../components/ui/Select'
 import { TextField } from '../../../components/ui/TextField'
+import { LanguageSelect } from '../../../i18n/LanguageSelect'
 import { CATEGORIES, DIFFICULTIES } from '../constants'
 
 const CATEGORY_OPTIONS = [{ value: '', label: 'All categories' }, ...CATEGORIES.map((c) => ({ value: c.value, label: `${c.icon} ${c.label}` }))]
@@ -31,6 +32,12 @@ export function ModuleFilters({ filters, onChange, children }) {
         options={DIFFICULTY_OPTIONS}
         value={filters.difficulty}
         onChange={(event) => onChange('difficulty', event.target.value)}
+      />
+      <LanguageSelect
+        allowAll
+        className="md:w-40"
+        value={filters.language ?? ''}
+        onChange={(event) => onChange('language', event.target.value)}
       />
       {children}
     </div>

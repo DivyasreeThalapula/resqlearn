@@ -78,6 +78,9 @@ const createLearningRouter = () => {
   );
   one.delete("/lessons/:lessonId", requireModuleManager, validateParams(lessonParamsSchema), learning.removeLesson);
 
+  // Learners: the module, its lessons and their progress in one response, for offline reading.
+  one.get("/offline", requireLearner, learning.offlineBundle);
+
   // The logged-in learner's own progress in this module.
   one.get("/progress", requireLearner, progress.getProgress);
   one.put("/progress/last-lesson", requireLearner, validateBody(lastLessonSchema), progress.updateLastLesson);

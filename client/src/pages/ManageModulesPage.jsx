@@ -31,10 +31,10 @@ export function ManageModulesPage() {
   const load = useCallback(
     (signal) =>
       learningApi.list(
-        { page, limit: PAGE_SIZE, search: query.search, category: query.category, difficulty: query.difficulty, status: query.status, scope: query.scope },
+        { page, limit: PAGE_SIZE, search: query.search, category: query.category, difficulty: query.difficulty, status: query.status, scope: query.scope, language: query.language },
         signal,
       ),
-    [page, query.search, query.category, query.difficulty, query.status, query.scope],
+    [page, query.search, query.category, query.difficulty, query.status, query.scope, query.language],
   )
   const { data, error, isLoading } = useApiData(load)
   const { data: institutionList } = useApiData(isSuper ? loadInstitutionNames : noInstitutions)

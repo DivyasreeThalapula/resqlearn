@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { DEFAULT_LANGUAGE, LANGUAGE_CODES } from "../../config/languages.js";
 import { SCOPES, titleKey } from "../learning/learning.constants.js";
 import { governanceFields } from "../review/governance.schema.js";
 import { QUIZ_DEFAULTS, QUIZ_LIMITS, QUIZ_STATUSES } from "./quiz.constants.js";
@@ -16,6 +17,9 @@ const quizSchema = new mongoose.Schema(
     titleKey: { type: String, required: true },
     description: { type: String, trim: true, maxlength: QUIZ_LIMITS.descriptionMax, default: null },
     learningModule: { type: ObjectId, ref: "LearningModule", required: true },
+    // The language the content is written in (issue #15). Content from before
+    // languages existed has no value and counts as English (config/languages.js).
+    language: { type: String, enum: LANGUAGE_CODES, default: DEFAULT_LANGUAGE },
     scope: { type: String, enum: Object.values(SCOPES), required: true },
     institution: { type: ObjectId, ref: "Institution", default: null },
     status: { type: String, enum: Object.values(QUIZ_STATUSES), default: QUIZ_STATUSES.DRAFT },
@@ -61,6 +65,7 @@ quizSchema.pre("validate", function checkQuiz() {
 // No two quizzes with the same title in one module.
 quizSchema.index({ learningModule: 1, titleKey: 1 }, { unique: true });
 quizSchema.index({ status: 1, scope: 1 });
+quizSchema.index({ language: 1, status: 1 });
 quizSchema.index({ institution: 1, status: 1 });
 quizSchema.index({ starterKey: 1 }, { unique: true, partialFilterExpression: { starterKey: { $type: "string" } } });
 

@@ -23,6 +23,8 @@ export const registerUser = async ({ name, email, password, privacyNoticeVersion
     ageGroup: AGE_GROUPS.ADULT,
     privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
     privacyNoticeAcceptedAt: acceptedAt,
+    // People who sign up themselves confirm their email address (issue #15).
+    emailVerificationRequired: true,
   });
   try {
     await recordNoticeAcceptance(user, CONSENT_METHODS.REGISTRATION, acceptedAt);

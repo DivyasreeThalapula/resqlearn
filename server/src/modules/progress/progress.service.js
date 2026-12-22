@@ -53,15 +53,8 @@ export const getModuleProgress = async (user, module) => {
   return toPublicProgress(module._id, record, calculateProgress(record?.completedLessons ?? [], lessonIds));
 };
 
-/** Marks a lesson as completed (or not) for the logged-in user and recalculates. */
-export const setLessonCompletion = async (user, module, lessonId, completed) => {
-  await assertLessonInModule(module, lessonId);
-
-  const record = await upsertProgress(user, module, {
-    $set: { lastAccessedLesson: lessonId },
-    ...(completed ? { $addToSet: { completedLessons: lessonId } } : { $pull: { completedLessons: lessonId } }),
-  });
-
+/** Recomputes the stored percentage after a change, and issues a certificate when complete. */
+const finishCompletionChange = async (user, module, record) => {
   const calc = calculateProgress(record.completedLessons, await moduleLessonIds(module._id));
   record.completedLessons = calc.completedLessons;
   record.completionPercentage = calc.completionPercentage;
@@ -71,8 +64,73 @@ export const setLessonCompletion = async (user, module, lessonId, completed) => 
   if (calc.isComplete) {
     await issueCertificateIfEligible(user._id, module._id, user.institution ?? null);
   }
-
   return toPublicProgress(module._id, record, calc);
+};
+
+const completionUpdate = (lessonId, completed) =>
+  completed ? { $addToSet: { completedLessons: lessonId } } : { $pull: { completedLessons: lessonId } };
+
+/** Marks a lesson as completed (or not) for the logged-in user and recalculates. */
+export const setLessonCompletion = async (user, module, lessonId, completed) => {
+  await assertLessonInModule(module, lessonId);
+
+  const record = await upsertProgress(user, module, {
+    $set: { lastAccessedLesson: lessonId, [`lessonUpdatedAt.${lessonId}`]: new Date() },
+    ...completionUpdate(lessonId, completed),
+  });
+
+  return finishCompletionChange(user, module, record);
+};
+
+/** How far in the future a device clock may be before its times are treated as "now". */
+const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+/**
+ * Applies lesson completions made offline (issue #15). Each change carries
+ * the time it happened on the device. It is applied only if it is newer than
+ * the last change to that lesson (newest wins), atomically per lesson, so:
+ *  - a change sent twice (retry, two tabs) is applied once ("duplicate");
+ *  - an older change never overwrites a newer one from another device ("stale");
+ *  - a lesson or module the learner can no longer see is skipped ("rejected").
+ * Returns one result per change, in order, and the updated progress per module.
+ * `findModule(id)` returns a module this learner may see, or null.
+ */
+export const syncLessonChanges = async (user, changes, findModule, now = new Date()) => {
+  const results = [];
+  const touched = new Map(); // moduleId → { module, record }
+
+  for (const change of changes) {
+    const { id, moduleId, lessonId, action } = change;
+    const module = await findModule(moduleId);
+    if (!module || !(await Lesson.exists({ _id: lessonId, module: module._id }))) {
+      results.push({ id, status: "rejected", reason: "not_available" });
+      continue;
+    }
+    // A device clock ahead of the server can't make a change "win" forever.
+    const occurredAt = new Date(Math.min(new Date(change.occurredAt).getTime(), now.getTime() + MAX_CLOCK_SKEW_MS));
+    const key = `lessonUpdatedAt.${lessonId}`;
+
+    // Make sure the record exists, then apply the change only if it is newer.
+    await upsertProgress(user, module, {});
+    const record = await LearningProgress.findOneAndUpdate(
+      { user: user._id, module: module._id, $or: [{ [key]: { $exists: false } }, { [key]: { $lt: occurredAt } }] },
+      { $set: { [key]: occurredAt, lastAccessedLesson: lessonId }, ...completionUpdate(lessonId, action === "complete") },
+      { returnDocument: "after" }
+    );
+
+    if (!record) {
+      const current = await LearningProgress.findOne({ user: user._id, module: module._id }).select("lessonUpdatedAt").lean();
+      const at = current?.lessonUpdatedAt?.[lessonId] ?? current?.lessonUpdatedAt?.get?.(lessonId);
+      results.push({ id, status: at && new Date(at).getTime() === occurredAt.getTime() ? "duplicate" : "stale" });
+      continue;
+    }
+    touched.set(String(module._id), { module, record });
+    results.push({ id, status: "applied" });
+  }
+
+  const progress = [];
+  for (const { module, record } of touched.values()) progress.push(await finishCompletionChange(user, module, record));
+  return { results, progress };
 };
 
 /** Remembers the lesson the user opened last ("continue where you left off"). */

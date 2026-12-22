@@ -1,4 +1,5 @@
 import Institution from "../institutions/institution.model.js";
+import { DEFAULT_LANGUAGE, languageFilter } from "../../config/languages.js";
 import { canManageModule, moduleVisibilityFilter } from "../learning/learning.access.js";
 import { SCOPES } from "../learning/learning.constants.js";
 import LearningModule from "../learning/learningModule.model.js";
@@ -36,12 +37,13 @@ export const findVisibleQuiz = async (user, quizId) => {
   return quiz;
 };
 
-export const listQuizzes = async (user, { page, limit, search, module, scope, status }) => {
+export const listQuizzes = async (user, { page, limit, search, module, scope, status, language }) => {
   const conditions = [moduleVisibilityFilter(user)];
   if (user.role !== ROLES.SUPER_ADMIN) conditions.push({ learningModule: { $in: await visibleModuleIds(user) } });
   if (module) conditions.push({ learningModule: module });
   if (scope) conditions.push({ scope });
   if (status !== "all") conditions.push({ status });
+  if (language) conditions.push(languageFilter(language));
   if (search) conditions.push({ $or: [{ title: containsText(search) }, { description: containsText(search) }] });
   return paginate(Quiz, { $and: conditions }, { page, limit, sort: { title: 1 } });
 };
@@ -97,6 +99,8 @@ export const createQuiz = async (user, { learningModule: moduleId, ...fields }) 
   const created = await saveQuiz(
     new Quiz({
       ...fields,
+      // A quiz is in its module's language unless another one is chosen.
+      language: fields.language ?? module.language ?? DEFAULT_LANGUAGE,
       learningModule: module._id,
       scope: module.scope,
       institution: module.institution ?? null,

@@ -42,6 +42,11 @@ services:
         sync: false # Production Atlas connection string (database name resqlearn)
       - key: JWT_SECRET
         generateValue: true
+      # Encrypts two-step sign-in secrets. Never regenerate it once admins have
+      # enrolled (DEPLOYMENT.md, "Two-step sign-in key").
+      - key: MFA_ENCRYPTION_KEY
+        generateValue: true
+      # EMAIL_ADAPTER is left unset (= disabled) until an email provider is chosen (D8).
       # CLIENT_URL is optional here: when unset, the server uses Render's
       # RENDER_EXTERNAL_URL. Set it once a custom domain is added.
       - key: COOKIE_SAME_SITE
@@ -78,6 +83,11 @@ services:
         sync: false # A SEPARATE staging database (e.g. resqlearn-staging), never production's
       - key: JWT_SECRET
         generateValue: true
+      # Encrypts two-step sign-in secrets. Never regenerate it once admins have
+      # enrolled (DEPLOYMENT.md, "Two-step sign-in key").
+      - key: MFA_ENCRYPTION_KEY
+        generateValue: true
+      # EMAIL_ADAPTER is left unset (= disabled) until an email provider is chosen (D8).
       - key: COOKIE_SAME_SITE
         value: lax
       - key: TRUST_PROXY

@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { SaveOfflineButton } from '../features/offline/SaveOfflineButton'
 import { Link, useParams } from 'react-router-dom'
 import { Alert } from '../components/ui/Alert'
 import { FullPageLoader } from '../components/ui/FullPageLoader'
@@ -90,6 +91,7 @@ export function ModulePage() {
           )}
 
           <div className="flex flex-wrap gap-3">
+            {isLearner && module.status === 'published' && <SaveOfflineButton moduleId={module.id} />}
             {resumeId && (
               <Link to={`/learn/${module.id}/lessons/${resumeId}`} className={primaryLink}>
                 {started ? 'Continue learning' : 'Start module'}

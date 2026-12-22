@@ -1,4 +1,5 @@
 import { canManageModule } from "../learning/learning.access.js";
+import { DEFAULT_LANGUAGE } from "../../config/languages.js";
 import { serializeGovernance } from "../review/review.service.js";
 import { gradeAttempt } from "./quiz.grading.js";
 
@@ -8,6 +9,7 @@ export const toPublicQuiz = (quiz, user, extras = {}) => ({
   id: String(quiz._id),
   title: quiz.title,
   description: quiz.description ?? null,
+  language: quiz.language ?? DEFAULT_LANGUAGE,
   learningModule: id(quiz.learningModule),
   scope: quiz.scope,
   institution: id(quiz.institution),

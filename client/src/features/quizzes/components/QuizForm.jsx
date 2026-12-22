@@ -8,6 +8,7 @@ import { SourceReferencesEditor } from '../../review/components/SourceReferences
 import { sanitizeSourceReferences } from '../../review/sourceReferences'
 import { validateQuiz } from '../validation'
 import { ModulePicker } from './ModulePicker'
+import { LanguageSelect } from '../../../i18n/LanguageSelect'
 
 const toValues = (quiz, moduleId) => ({
   learningModule: quiz?.learningModule ?? moduleId ?? '',
@@ -17,6 +18,8 @@ const toValues = (quiz, moduleId) => ({
   passingScore: String(quiz?.passingScore ?? 60),
   maxAttempts: String(quiz?.maxAttempts ?? 3),
   sourceReferences: quiz?.sourceReferences ?? [],
+  // New quizzes take their module's language on the server unless one is chosen.
+  language: quiz?.language ?? '',
 })
 
 /**
@@ -48,6 +51,7 @@ export function QuizForm({ quiz, defaultModuleId, isLocked = false, onSubmit, on
       title: values.title.trim(),
       description: values.description.trim(),
       sourceReferences: sanitizeSourceReferences(values.sourceReferences),
+      ...(values.language && { language: values.language }),
     }
     if (!isLocked) {
       payload.timeLimitMinutes = values.timeLimitMinutes === '' ? null : Number(values.timeLimitMinutes)
@@ -83,6 +87,7 @@ export function QuizForm({ quiz, defaultModuleId, isLocked = false, onSubmit, on
       )}
       <TextField label="Quiz title" maxLength={QUIZ_LIMITS.titleMax} {...field('title')} />
       <TextArea label="Instructions or description (optional)" rows={3} maxLength={QUIZ_LIMITS.descriptionMax} {...field('description')} />
+      <LanguageSelect className="sm:w-64" label="Content language" allowAll={isNew} emptyLabel="Same as its module" {...field('language')} />
       {isLocked && (
         <Alert variant="info">Learners have attempted this quiz, so its time limit, passing score and attempts can't change.</Alert>
       )}

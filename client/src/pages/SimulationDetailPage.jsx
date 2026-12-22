@@ -1,4 +1,6 @@
 import { useCallback, useState } from 'react'
+import { RequiresConnection } from '../features/offline/RequiresConnection'
+import { useOffline } from '../features/offline/useOffline'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
@@ -15,6 +17,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 const noRuns = () => Promise.resolve([])
 
 export function SimulationDetailPage() {
+  const { online } = useOffline()
   const { simulationId } = useParams()
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -96,6 +99,7 @@ export function SimulationDetailPage() {
               <li>At the end of the scenario, you will receive a safety outcome, score, and full debrief.</li>
             </ul>
             {startError && <Alert variant="error">{startError}</Alert>}
+            <RequiresConnection />
             <div className="flex flex-wrap items-center gap-3">
               {mine?.inProgressRunId ? (
                 <Link
@@ -105,7 +109,7 @@ export function SimulationDetailPage() {
                   Continue run
                 </Link>
               ) : mine?.remaining > 0 ? (
-                <Button onClick={start} isLoading={isStarting} loadingText="Starting…">
+                <Button onClick={start} isLoading={isStarting} loadingText="Starting…" disabled={!online}>
                   {mine.used > 0 ? 'Start new run' : 'Start simulation'}
                 </Button>
               ) : (

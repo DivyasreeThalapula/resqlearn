@@ -19,6 +19,11 @@ This document describes how ResQLearn handles personal data: the privacy notice,
 | Quiz attempts (questions shown, answers chosen, scores, times) | `QuizAttempt` | The person; their admins; super admins |
 | Simulation runs (choices made at each scene, outcome, points, times) | `SimulationRun` | The person; their admins; super admins |
 | When the account was deactivated / anonymised | `User.deactivatedAt`, `anonymisedAt` | Admins; super admins |
+| Whether and when the email address was confirmed | `User.emailVerificationRequired`, `emailVerifiedAt` | The person; their admins; super admins |
+| Email links (verification and password reset) | `EmailToken`: only a SHA-256 hash of the link's token, its purpose and expiry; deleted automatically after it expires (at most 24 hours) | Nobody (used only to check a link) |
+| Two-step sign-in (admins) | `User.mfa`: the authenticator secret encrypted with AES-256-GCM, hashes of the recovery codes and whether each was used, when it was turned on | Nobody can read the secret or the codes after setup; the person sees how many recovery codes are left |
+| Language and data-saver preferences | `User.preferences` | The person |
+| Saved modules and progress waiting to sync | The person's own browser (IndexedDB), per account; removed at sign-out (unsynced progress is kept until it is sent) | Anyone using that browser profile. Not stored by the server or any shared cache |
 | Request logs (method, URL, status, request ID) | Hosting platform logs | Operators. No IP addresses, cookies, tokens, passwords or request bodies are logged. |
 
 ResQLearn does **not** store dates of birth. For a minor it stores only an age group, and never a parent's name or contact details. An admin may store an optional *evidence reference* (e.g. a consent form number, at most 100 characters) that points to paperwork the school keeps.
@@ -82,6 +87,7 @@ The export is a JSON file (`resqlearn-data-<id>.json`) containing:
 - learning progress (module, completion and dates);
 - quiz attempts, with each question and the learner's chosen answer as text;
 - simulation runs: the simulation, run number, status, times, each scene and the choice made there as text, and (for finished runs) the outcome and points.
+- whether and when the email address was confirmed, language and data-saver preferences, and whether two-step sign-in is on (never its secret or recovery codes).
 
 It never includes the password hash, session counters, which quiz option was correct, how simulation choices were rated, or other people's data. Responses are `Cache-Control: no-store` and download as attachments.
 
@@ -100,6 +106,7 @@ Anonymising, which is **irreversible**:
 - replaces the name with "Deleted user" and the email with `deleted-<id>@anonymised.invalid`;
 - replaces the password with a random unusable one, ends every session, and deactivates the account permanently, so it can never be reactivated, reset or exported again;
 - deletes unfinished quiz attempts and unfinished simulation runs;
+- deletes any email links (verification or password reset) and removes two-step sign-in data and the email-confirmation status;
 - **keeps** finished quiz attempts, finished simulation runs and learning progress, linked to "Deleted user", so statistics and results keep their anonymised numbers. In quiz and simulation results the learner shows as "Deleted user";
 - removes the account from member lists and user counts;
 - **keeps** consent records (IDs, notice versions, dates and any evidence reference), as evidence that consent was given. Whether to keep them, and for how long, is an [adviser decision](#decisions-needing-an-adviser).
@@ -149,6 +156,7 @@ These are open. The app's current behaviour is in the second column.
 | 9 | Is de-identification (keeping answers, choices and the institution on quiz attempts and simulation runs) enough? | Kept for statistics |
 | 10 | How long logs and backups may hold personal data | Hosting/Atlas defaults |
 | 11 | Can a person request deletion directly, and how fast must it happen? | Through their institution or the platform admins |
+| 12 | Is it acceptable that saved modules stay readable in the browser of a shared device until the person signs out? | Saved per account and removed at sign-out; a note under "Save for offline" tells learners to sign out on shared devices |
 
 When a decision is made:
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANGUAGE_CODES } from "../config/languages.js";
 
 /**
  * An optional field that can also be cleared: "" or null means "remove it",
@@ -18,3 +19,6 @@ export const atLeastOneField = [
 
 /** Trims and turns runs of spaces/newlines into single spaces. */
 export const collapseSpaces = (value) => value.replace(/\s+/g, " ");
+
+/** A content language code from config/languages.js (only English until decision D9). */
+export const languageField = z.enum(LANGUAGE_CODES, { error: "That language isn't available yet" });

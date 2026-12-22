@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { LanguageSelect } from '../i18n/LanguageSelect'
 import { Link } from 'react-router-dom'
 import { Alert } from '../components/ui/Alert'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -55,9 +56,13 @@ export function QuizzesPage() {
   const { user } = useAuth()
   const isLearner = user.role === ROLES.STUDENT || user.role === ROLES.TEACHER
   const [search, setSearch] = useState('')
+  const [language, setLanguage] = useState('')
   const [page, setPage] = useState(1)
   const debounced = useDebouncedValue(search.trim())
-  const load = useCallback((signal) => quizzesApi.list({ search: debounced, status: 'published', page, limit: 12 }, signal), [debounced, page])
+  const load = useCallback(
+    (signal) => quizzesApi.list({ search: debounced, status: 'published', page, limit: 12, ...(language && { language }) }, signal),
+    [debounced, page, language],
+  )
   const { data, error, isLoading } = useApiData(load)
   const quizzes = data?.quizzes ?? []
 
@@ -75,13 +80,24 @@ export function QuizzesPage() {
           </Link>
         )}
       </div>
-      <div className="max-w-xl">
-        <TextField
-          label="Search quizzes"
-          type="search"
-          value={search}
+      <div className="flex max-w-2xl flex-col gap-3 sm:flex-row sm:items-end">
+        <div className="flex-1">
+          <TextField
+            label="Search quizzes"
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
+          />
+        </div>
+        <LanguageSelect
+          allowAll
+          className="sm:w-44"
+          value={language}
           onChange={(e) => {
-            setSearch(e.target.value)
+            setLanguage(e.target.value)
             setPage(1)
           }}
         />

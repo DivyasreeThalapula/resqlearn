@@ -73,6 +73,9 @@ Every variable the server reads is validated at startup. If one is missing or in
 | `PUBLIC_REGISTRATION` | optional | `adults_only` | Or `closed`. Pending the privacy adviser; see [PRIVACY.md](PRIVACY.md). |
 | `REQUIRE_GUARDIAN_CONSENT` | optional | `false` | `true` blocks institution students without recorded guardian consent. Pending the adviser. |
 | `DEACTIVATED_ACCOUNT_RETENTION_DAYS` | optional | `365` | Placeholder until a retention period is agreed. |
+| `MFA_ENCRYPTION_KEY` | `render.yaml` (`generateValue`) | random 256-bit value, base64 | **Required.** Encrypts two-step sign-in secrets. See [Two-step sign-in key](#two-step-sign-in-key). |
+| `EMAIL_ADAPTER` | optional | `disabled` (default) | No email provider has been chosen (D8). `mock` is refused in production. See [Email](#email). |
+| `EMAIL_FROM` | optional | – | Sender address, for when a provider is added. |
 
 Render also sets `RENDER_EXTERNAL_URL` (the service's `https://…onrender.com` address), which the server uses for `CLIENT_URL` when that is not set.
 
@@ -104,6 +107,18 @@ Visitors reach the app through Render's proxies. Each proxy adds an address to t
 3. Compare `ip` with your public IP address (for example, from https://api.ipify.org). If they differ, raise `TRUST_PROXY` on staging by 1 and reload, until they match. Use the lowest value that matches.
 4. Set that value in `render.yaml` for both services, switch staging back to the `staging` branch, and **delete the throwaway branch**. Never merge the temporary route.
 
+### Two-step sign-in key
+
+`MFA_ENCRYPTION_KEY` encrypts each admin's authenticator secret. `render.yaml` lets Render generate it (a random 256-bit value, base64-encoded, which is the format the server expects), different for each service. The server refuses to start in production without it.
+
+- **Keep it stable.** If it changes, the stored secrets can no longer be decrypted, and every admin with two-step sign-in would be locked out until it is reset with `npm run reset-mfa` (below). Treat it like a database password: don't regenerate it, and keep a copy in the team's password manager.
+- **Existing Render services** created before this variable existed don't get it automatically from the Blueprint sync. Add it in the Dashboard (*Environment → Add → Generate*), or let the Blueprint sync add it, **before** deploying this version, or the deploy fails at startup (safely: the old version keeps running).
+- To generate one yourself: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
+
+### Email
+
+No email provider has been chosen yet (decision D8), so production runs with `EMAIL_ADAPTER` unset, which means `disabled`: no emails are sent, the web app hides "Forgot password?" and the email-verification banner, and people who forget their password ask an administrator (who can reset it as before). To enable email later, add an adapter for the chosen provider in `server/src/modules/email/email.adapters.js`, add its value to `EMAIL_ADAPTER`, store its credentials as `sync: false` variables, and set `EMAIL_FROM`.
+
 ## Creating the first super admin
 
 There is deliberately no API or web page for creating super admins. Run the existing script once against the production database, from a trusted computer that has the repository and `server/node_modules` installed:
@@ -117,6 +132,8 @@ unset MONGODB_URI
 A `MONGODB_URI` set this way overrides the one in `server/.env` for that terminal only, and it never appears on screen or in your shell history. The script asks for the name, email and password; the password is hidden and never printed. Use the same `read -rs` pattern whenever a command below needs a production connection string.
 
 To reset a super admin's password later, run `npm run reset-super-admin-password --prefix server` the same way.
+
+**Super admins must set up two-step sign-in** (an authenticator app) at their first sign-in after this version is deployed. They should save the recovery codes somewhere safe, away from the phone. If someone loses both the authenticator and the recovery codes, run `npm run reset-mfa --prefix server` the same way: it asks for the account's email and the word `RESET`, removes two-step sign-in from that account and ends its sessions. Check the person's identity through another channel before doing this.
 
 Do the same against the staging database for a staging super admin. Use a different password from production.
 
