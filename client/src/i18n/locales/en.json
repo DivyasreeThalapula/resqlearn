@@ -34,7 +34,14 @@
     "openMenu": "Open navigation menu",
     "closeMenu": "Close navigation menu",
     "yourProfile": "Your profile",
-    "home_link": "ResQLearn home"
+    "home_link": "ResQLearn home",
+    "myLearning": "My learning",
+    "savedOffline": "Saved for offline",
+    "reports": "Reports",
+    "sectionOverview": "Overview",
+    "sectionLearn": "Learn",
+    "sectionManage": "Manage",
+    "sectionAccount": "Account"
   },
   "authLayout": {
     "headline": "Disaster preparedness education for schools and colleges.",

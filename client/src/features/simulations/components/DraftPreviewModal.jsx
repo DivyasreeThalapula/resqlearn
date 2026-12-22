@@ -118,7 +118,7 @@ export function DraftPreviewModal({ open, onClose, simulationTitle, scenario }) 
             )}
 
             <div className="rounded-xl border border-slate-200 p-4">
-              <p className="text-xs font-semibold tracking-wide text-alert-600 uppercase">
+              <p className="text-xs font-extrabold tracking-[0.12em] text-alert-700 uppercase">
                 Scene: {scene.key} · Step {steps.length + 1}
               </p>
               <h3 className="mt-1 text-lg font-bold text-slate-900">{scene.title || 'Untitled scene'}</h3>

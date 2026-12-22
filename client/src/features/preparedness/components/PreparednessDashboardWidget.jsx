@@ -12,7 +12,7 @@ export function PreparednessDashboardWidget() {
 
   return (
     <section className="grid gap-4 md:grid-cols-2" aria-label="Preparedness summary">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-slate-900">Open Drill Follow-up Actions</h2>
           <Link to="/preparedness/drills" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
@@ -27,7 +27,7 @@ export function PreparednessDashboardWidget() {
         ))}
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-slate-900">Safety Checklist Progress</h2>
           <Link to="/preparedness/checklist" className="text-sm font-semibold text-brand-600 hover:text-brand-700">

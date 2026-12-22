@@ -32,7 +32,7 @@ export function VerifyEmailPage() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold tracking-tight text-slate-900">{t('verifyEmail.pageTitle')}</h2>
+      <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">{t('verifyEmail.pageTitle')}</h2>
       {state.kind === 'working' && (
         <p className="flex items-center gap-3 text-sm text-slate-600" role="status">
           <Spinner className="size-5" /> {t('verifyEmail.verifying')}

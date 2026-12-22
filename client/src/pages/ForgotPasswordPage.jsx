@@ -37,7 +37,7 @@ export function ForgotPasswordPage() {
 
   return (
     <>
-      <h2 className="text-2xl font-bold tracking-tight text-slate-900">{t('forgotPassword.heading')}</h2>
+      <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">{t('forgotPassword.heading')}</h2>
       <p className="mt-2 mb-8 text-sm text-slate-600">{t('forgotPassword.intro')}</p>
       {emailEnabled === false ? (
         <Alert variant="info">{t('forgotPassword.unavailable')}</Alert>

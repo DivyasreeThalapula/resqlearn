@@ -1,37 +1,198 @@
 @import "tailwindcss";
 
-/* ResQLearn design tokens: use as Tailwind classes, e.g. bg-brand-600, text-alert-600 */
-@theme {
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-200: #bfdbfe;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #1d4ed8;
-  --color-brand-700: #1e40af;
-  --color-brand-800: #1e3a8a;
-  --color-brand-900: #172554;
+/*
+ * ResQLearn design system.
+ *
+ * Calm, friendly and readable: soft teal/sage (brand), warm off-white
+ * backgrounds and warm neutrals (slate), muted sky blue (sky) as the
+ * secondary colour and gentle amber (alert/amber) as the accent. Status
+ * colours (emerald = success, red = error) are softened to match.
+ *
+ * The existing Tailwind colour names are redefined here, so every page uses
+ * the same palette. Use the names, never raw hex values, in components.
+ */
 
-  --color-alert-50: #fff7ed;
-  --color-alert-100: #ffedd5;
-  --color-alert-500: #ea580c;
-  --color-alert-600: #c2410c;
-  --color-alert-700: #9a3412;
+@font-face {
+  font-family: "Nunito Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url("/fonts/nunito-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Nunito Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url("/fonts/nunito-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  --font-sans: "Nunito Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Primary: soft teal / sage. 600 is the button colour (5.4:1 on white). */
+  --color-brand-50: #eff8f5;
+  --color-brand-100: #d9efe8;
+  --color-brand-200: #b5dfd2;
+  --color-brand-300: #88c7b6;
+  --color-brand-400: #5aab97;
+  --color-brand-500: #3d907d;
+  --color-brand-600: #2d7465;
+  --color-brand-700: #265e53;
+  --color-brand-800: #214c44;
+  --color-brand-900: #1d3f39;
+  --color-brand-950: #0f2420;
+
+  /* Neutrals: warm greys. 50 is the page background (warm off-white). */
+  --color-slate-50: #faf8f4;
+  --color-slate-100: #f3f0ea;
+  --color-slate-200: #e8e3da;
+  --color-slate-300: #d6cfc3;
+  --color-slate-400: #a59d90;
+  --color-slate-500: #706a5e;
+  --color-slate-600: #575146;
+  --color-slate-700: #423c34;
+  --color-slate-800: #2e2a24;
+  --color-slate-900: #211e1a;
+  --color-slate-950: #14120f;
+
+  /* Secondary: muted sky blue. */
+  --color-sky-50: #f1f7fb;
+  --color-sky-100: #e1eef7;
+  --color-sky-200: #c4ddee;
+  --color-sky-300: #9cc4e0;
+  --color-sky-400: #6fa6cd;
+  --color-sky-500: #4e89b5;
+  --color-sky-600: #3d6f96;
+  --color-sky-700: #33597a;
+  --color-sky-800: #2c4a64;
+  --color-sky-900: #283f54;
+
+  /* Accent: gentle amber (alert is the same colour, kept for existing code). */
+  --color-alert-50: #fdf7ec;
+  --color-alert-100: #faecd0;
+  --color-alert-200: #f4d79f;
+  --color-alert-300: #ecbe66;
+  --color-alert-400: #e2a43e;
+  --color-alert-500: #cf8a24;
+  --color-alert-600: #a96b17;
+  --color-alert-700: #875416;
+  --color-alert-800: #6e4418;
+  --color-alert-900: #5b3a17;
+  --color-amber-50: #fdf7ec;
+  --color-amber-100: #faecd0;
+  --color-amber-200: #f4d79f;
+  --color-amber-300: #ecbe66;
+  --color-amber-400: #e2a43e;
+  --color-amber-500: #cf8a24;
+  --color-amber-600: #a96b17;
+  --color-amber-700: #875416;
+  --color-amber-800: #6e4418;
+  --color-amber-900: #5b3a17;
+
+  /* Status: success (sage green) and error (soft brick red). */
+  --color-emerald-50: #f1f8f2;
+  --color-emerald-100: #def0e2;
+  --color-emerald-200: #bfe0c6;
+  --color-emerald-300: #94c9a0;
+  --color-emerald-400: #67ad77;
+  --color-emerald-500: #4a945b;
+  --color-emerald-600: #3a7a49;
+  --color-emerald-700: #30633d;
+  --color-emerald-800: #2a5034;
+  --color-emerald-900: #24422d;
+  --color-red-50: #fdf3f1;
+  --color-red-100: #fbe3df;
+  --color-red-200: #f5c6bf;
+  --color-red-300: #eca196;
+  --color-red-400: #df7a6c;
+  --color-red-500: #cc5a4b;
+  --color-red-600: #b2463a;
+  --color-red-700: #933a31;
+  --color-red-800: #79332c;
+  --color-red-900: #652e29;
+
+  /* Soft, warm shadows. */
+  --shadow-xs: 0 1px 2px rgb(33 30 26 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(33 30 26 / 0.04), 0 2px 6px rgb(33 30 26 / 0.04);
+  --shadow-md: 0 2px 4px rgb(33 30 26 / 0.04), 0 8px 20px rgb(33 30 26 / 0.07);
+  --shadow-lg: 0 4px 8px rgb(33 30 26 / 0.05), 0 16px 36px rgb(33 30 26 / 0.09);
+  --shadow-xl: 0 8px 16px rgb(33 30 26 / 0.06), 0 24px 56px rgb(33 30 26 / 0.14);
+
+  --animate-fade-in: fade-in 200ms ease-out both;
+  --animate-rise-in: rise-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pop {
+    0% { opacity: 0; transform: scale(0.85); }
+    100% { opacity: 1; transform: none; }
+  }
+  @keyframes shimmer {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
 }
 
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;
+    text-rendering: optimizeLegibility;
   }
 
   body {
-    background-color: var(--color-slate-50, #f8fafc);
-    color: var(--color-slate-900, #0f172a);
+    background-color: var(--color-slate-50);
+    color: var(--color-slate-800);
+    font-family: var(--font-sans);
+    font-weight: 450;
+    line-height: 1.6;
     overflow-x: clip;
+  }
+
+  h1, h2, h3, h4 {
+    color: var(--color-slate-900);
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-200);
+    color: var(--color-brand-950);
   }
 
   :focus-visible {
     outline: 2px solid var(--color-brand-600);
     outline-offset: 2px;
+  }
+
+  input[type="radio"],
+  input[type="checkbox"] {
+    accent-color: var(--color-brand-600);
+  }
+
+  /* Respect people who prefer less motion. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

@@ -32,7 +32,7 @@ export function AcceptPrivacyNoticePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
           {isUpdate ? 'Our privacy notice has changed' : 'Before you start'}
         </h1>
         <p className="mt-2 text-sm text-slate-600">

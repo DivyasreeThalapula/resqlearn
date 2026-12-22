@@ -65,7 +65,7 @@ export function MfaSetupPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">{t('mfa.setupTitle')}</h2>
+        <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">{t('mfa.setupTitle')}</h2>
         {required && <p className="mt-2 text-sm text-slate-600">{t('mfa.setupRequiredIntro')}</p>}
         <p className="mt-2 text-sm text-slate-600">{t('mfa.setupIntro')}</p>
       </div>

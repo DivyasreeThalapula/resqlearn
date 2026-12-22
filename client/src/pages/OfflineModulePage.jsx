@@ -67,7 +67,7 @@ export function OfflineModulePage() {
     <div className="space-y-6">
       <div>
         <Link to="/offline" className="text-sm font-semibold text-brand-600">← {t('offline.savedModulesTitle')}</Link>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{bundle.module.title}</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">{bundle.module.title}</h1>
         {bundle.progress && <div className="mt-3 max-w-md"><ProgressBar value={bundle.progress.completionPercentage} /></div>}
       </div>
       <nav aria-label="Lessons" className="flex flex-wrap gap-2">
@@ -85,7 +85,7 @@ export function OfflineModulePage() {
         ))}
       </nav>
       {lesson && (
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-8">
           <h2 className="text-2xl font-bold text-slate-900">{lesson.title}</h2>
           <div className="mt-6">
             <LessonContent lesson={lesson} />

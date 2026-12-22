@@ -7,7 +7,7 @@
  * "Cache-Control: no-store". Saved modules and queued progress live in
  * IndexedDB, per signed-in user (src/features/offline/offlineStore.js).
  */
-const CACHE = 'resqlearn-app-v1'
+const CACHE = 'resqlearn-app-v2'
 const SHELL = ['/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png']
 const MAX_ASSETS = 150
 

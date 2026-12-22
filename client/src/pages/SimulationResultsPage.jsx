@@ -49,7 +49,7 @@ export function SimulationResultsPage() {
         >
           ← {simulation?.title ?? 'Simulations'}
         </Link>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Results & analytics</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Results & analytics</h1>
         <p className="mt-1 text-sm text-slate-600">
           {user.role === ROLES.SUPER_ADMIN
             ? 'All learners’ runs and outcome analytics.'
@@ -78,7 +78,7 @@ export function SimulationResultsPage() {
             </div>
 
             {counts.total > 0 && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
                 <p className="text-sm font-semibold text-slate-900">Outcome distribution</p>
                 <div
                   className="mt-3 flex h-3 overflow-hidden rounded-full bg-slate-100"
@@ -106,8 +106,8 @@ export function SimulationResultsPage() {
             )}
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="unsafe-choices-heading">
-            <h2 id="unsafe-choices-heading" className="text-lg font-semibold text-slate-900">
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="unsafe-choices-heading">
+            <h2 id="unsafe-choices-heading" className="text-lg font-extrabold text-slate-900">
               Most common unsafe choices by scene
             </h2>
             {unsafeChoices.length === 0 ? (
@@ -136,9 +136,9 @@ export function SimulationResultsPage() {
           {runs.length === 0 && !error ? (
             <EmptyState title="No runs yet" message="Runs appear here once learners start this simulation." />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-sm">
               <table className="min-w-full divide-y divide-slate-200 text-sm">
-                <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                <thead className="bg-slate-50/80 text-left text-xs font-extrabold tracking-wide text-slate-600 uppercase">
                   <tr>
                     <th scope="col" className="px-4 py-3">Learner</th>
                     <th scope="col" className="px-4 py-3">Run</th>

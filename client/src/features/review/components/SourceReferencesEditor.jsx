@@ -38,7 +38,7 @@ export function SourceReferencesEditor({ references = [], onChange, disabled = f
       </div>
 
       {references.map((ref, idx) => (
-        <div key={idx} className="space-y-3 rounded-lg border border-slate-200 bg-white p-3.5">
+        <div key={idx} className="space-y-3 rounded-2xl border border-slate-200/80 bg-white shadow-sm p-3.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-500 uppercase">Reference {idx + 1}</span>
             {!disabled && (

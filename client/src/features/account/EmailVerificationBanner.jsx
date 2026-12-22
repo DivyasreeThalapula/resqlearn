@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Icon } from '../../components/ui/Icon'
 import { useI18n } from '../../i18n/useI18n'
 import { authApi } from '../auth/api/authApi'
 import { useAuth } from '../auth/useAuth'
@@ -27,15 +28,16 @@ export function EmailVerificationBanner() {
   }
 
   return (
-    <div className="border-b border-amber-200 bg-amber-50 text-sm text-amber-900" role="status">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
-        <p>{state.kind === 'sent' ? t('emailBanner.sent') : state.kind === 'error' ? state.message : t('emailBanner.message')}</p>
+    <div className="border-b border-alert-200 bg-alert-50 text-sm text-alert-900" role="status">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1.5 sm:px-6 lg:px-10">
+        <p className="flex items-center gap-2 font-semibold">
+          <Icon name="info" className="size-4.5 text-alert-700" />{state.kind === 'sent' ? t('emailBanner.sent') : state.kind === 'error' ? state.message : t('emailBanner.message')}</p>
         {state.kind !== 'sent' && (
           <button
             type="button"
             onClick={resend}
             disabled={state.kind === 'sending'}
-            className="min-h-11 font-semibold underline underline-offset-2 hover:no-underline disabled:opacity-60"
+            className="min-h-11 font-bold underline underline-offset-2 hover:no-underline disabled:opacity-60"
           >
             {state.kind === 'sending' ? t('emailBanner.sending') : t('emailBanner.resend')}
           </button>

@@ -1,18 +1,33 @@
 import { Badge } from '../../../components/ui/Badge'
-import { CATEGORY_BY_VALUE, DIFFICULTIES, labelOf } from '../constants'
+import { Icon } from '../../../components/ui/Icon'
+import { DIFFICULTIES, hazardStyle, labelOf } from '../constants'
 
 export function CategoryBadge({ category }) {
-  const item = CATEGORY_BY_VALUE[category]
+  const { iconName, label, colors } = hazardStyle(category)
   return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-alert-50 px-2 py-0.5 text-xs font-medium text-alert-700 ring-1 ring-alert-600/20 ring-inset">
-      <span aria-hidden="true">{item?.icon ?? '📘'}</span>
-      {item?.label ?? category}
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ring-inset ${colors.soft} ${colors.text} ${colors.ring}`}
+    >
+      <Icon name={iconName} className="size-3.5" />
+      {label ?? category}
     </span>
   )
 }
 
+const DIFFICULTY_DOTS = { beginner: 1, intermediate: 2, advanced: 3 }
+
 export function DifficultyBadge({ difficulty }) {
-  return <Badge tone="blue">{labelOf(DIFFICULTIES, difficulty)}</Badge>
+  const level = DIFFICULTY_DOTS[difficulty] ?? 1
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700 ring-1 ring-slate-500/15 ring-inset">
+      <span className="flex gap-0.5" aria-hidden="true">
+        {[1, 2, 3].map((n) => (
+          <span key={n} className={`size-1.5 rounded-full ${n <= level ? 'bg-brand-500' : 'bg-slate-300'}`} />
+        ))}
+      </span>
+      {labelOf(DIFFICULTIES, difficulty)}
+    </span>
+  )
 }
 
 const STATUS_STYLES = {
@@ -23,9 +38,13 @@ const STATUS_STYLES = {
 
 export function ModuleStatusBadge({ status }) {
   const item = STATUS_STYLES[status] ?? STATUS_STYLES.draft
-  return <Badge tone={item.tone}>{item.label}</Badge>
+  return (
+    <Badge tone={item.tone} dot>
+      {item.label}
+    </Badge>
+  )
 }
 
 export function ScopeBadge({ scope }) {
-  return <Badge tone="gray">{scope === 'global' ? 'Global' : 'Institution'}</Badge>
+  return <Badge tone={scope === 'global' ? 'brand' : 'gray'}>{scope === 'global' ? 'Global' : 'Institution'}</Badge>
 }

@@ -3,7 +3,7 @@ export function SourceReferencesList({ references = [] }) {
   if (!references || references.length === 0) return null
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="sources-heading">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm" aria-labelledby="sources-heading">
       <h2 id="sources-heading" className="text-sm font-semibold tracking-wide text-slate-900 uppercase">
         Sources &amp; references
       </h2>

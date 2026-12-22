@@ -57,9 +57,9 @@ export function QuestionManager({ quiz, questions, isLocked, onChanged }) {
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="questions-heading">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm" aria-labelledby="questions-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="questions-heading" className="text-lg font-semibold text-slate-900">
+        <h2 id="questions-heading" className="text-lg font-extrabold text-slate-900">
           Questions <span className="text-slate-400">({questions.length} · {quiz.totalMarks} marks)</span>
         </h2>
         {!isLocked && <Button onClick={() => setDialog({ type: 'add' })}>Add question</Button>}

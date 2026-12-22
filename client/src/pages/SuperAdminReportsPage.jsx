@@ -24,12 +24,12 @@ export function SuperAdminReportsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold tracking-wide text-alert-600 uppercase">Super Admin</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Platform Aggregate Reports</h1>
+          <p className="text-xs font-extrabold tracking-[0.12em] text-alert-700 uppercase">Super Admin</p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">Platform Aggregate Reports</h1>
         </div>
         <a
           href={reportsApi.platformCsvUrl({ from, to })}
-          className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-700"
         >
           Export CSV
         </a>
@@ -37,24 +37,24 @@ export function SuperAdminReportsPage() {
 
       {error && <Alert variant="error">{error.message}</Alert>}
 
-      <div className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+      <div className="grid gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:grid-cols-2">
         <TextField label="From date" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         <TextField label="To date" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
 
       {totals && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label="Institutions" value={totals.institutionsTotal} hint={`${totals.institutionsActive} active`} />
-          <StatCard label="Teachers" value={totals.teachersTotal} />
-          <StatCard label="Students" value={totals.studentsTotal} />
-          <StatCard label="Classes & Modules" value={`${totals.classesTotal} / ${totals.modulesTotal}`} hint={`${totals.classesActive} active classes`} />
+          <StatCard icon="building" tone="brand" label="Institutions" value={totals.institutionsTotal} hint={`${totals.institutionsActive} active`} />
+          <StatCard icon="graduation" tone="brand" label="Teachers" value={totals.teachersTotal} />
+          <StatCard icon="users" tone="sky" label="Students" value={totals.studentsTotal} />
+          <StatCard icon="layers" tone="amber" label="Classes & Modules" value={`${totals.classesTotal} / ${totals.modulesTotal}`} hint={`${totals.classesActive} active classes`} />
         </div>
       )}
 
       {activity && (
         <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard label="Progress records" value={activity.progressRecords} />
-          <StatCard label="Submitted quiz attempts" value={activity.quizAttempts} />
+          <StatCard icon="book" tone="brand" label="Progress records" value={activity.progressRecords} />
+          <StatCard icon="quiz" tone="amber" label="Submitted quiz attempts" value={activity.quizAttempts} />
           <StatCard
             label="Simulation runs started"
             value={activity.simulationRunsStarted}

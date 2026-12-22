@@ -58,9 +58,9 @@ export function InstitutionList({ emptyAction }) {
           action={isFiltered ? null : emptyAction}
         />
       ) : (
-        <div className={`overflow-x-auto rounded-xl border border-slate-200 bg-white ${isLoading ? 'opacity-60' : ''}`}>
+        <div className={`overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-sm ${isLoading ? 'opacity-60' : ''}`}>
           <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <thead className="bg-slate-50/80 text-left text-xs font-extrabold tracking-wide text-slate-600 uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3">Institution</th>
                 <th scope="col" className="px-4 py-3">Code</th>
@@ -71,7 +71,7 @@ export function InstitutionList({ emptyAction }) {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {institutions.map((institution) => (
-                <tr key={institution.id} className="hover:bg-slate-50">
+                <tr key={institution.id} className="transition-colors hover:bg-brand-50/40">
                   <td className="px-4 py-3">
                     <Link to={`/institutions/${institution.id}`} className="font-semibold text-brand-700 hover:underline">
                       {institution.name}

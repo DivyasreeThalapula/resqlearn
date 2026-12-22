@@ -106,11 +106,11 @@ export function ReviewPanel({
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="review-panel-heading">
+    <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="review-panel-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id="review-panel-heading" className="text-lg font-semibold text-slate-900">
+            <h2 id="review-panel-heading" className="text-lg font-extrabold text-slate-900">
               Review &amp; publishing
             </h2>
             <ModuleStatusBadge status={status} />

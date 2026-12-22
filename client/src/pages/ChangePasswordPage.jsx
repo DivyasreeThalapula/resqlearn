@@ -27,7 +27,7 @@ export function ChangePasswordPage() {
 
   return (
     <>
-      <h2 className="text-2xl font-bold tracking-tight text-slate-900">Choose a new password</h2>
+      <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">Choose a new password</h2>
       <p className="mt-2 mb-8 text-sm text-slate-600">
         Hi {user.name.split(' ')[0]}, your password was set by an administrator. Choose your own password to continue.
       </p>

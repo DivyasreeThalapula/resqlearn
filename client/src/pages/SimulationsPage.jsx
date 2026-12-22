@@ -4,7 +4,10 @@ import { Alert } from '../components/ui/Alert'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Pagination } from '../components/ui/Pagination'
 import { Select } from '../components/ui/Select'
-import { Spinner } from '../components/ui/Spinner'
+import { SkeletonCards } from '../components/ui/Skeleton'
+import { ButtonLink } from '../components/ui/Button'
+import { Icon } from '../components/ui/Icon'
+import { PageHeader } from '../components/ui/PageHeader'
 import { TextField } from '../components/ui/TextField'
 import { ROLES } from '../constants/roles'
 import { useAuth } from '../features/auth/useAuth'
@@ -17,32 +20,54 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 function SimulationCard({ simulation }) {
   const runs = simulation.myRuns
   return (
-    <article className="relative flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
-      <p className="text-xs font-medium text-slate-500">
-        {simulation.moduleTitle ?? 'Learning module'} · {simulation.scope === 'global' ? 'Global' : 'My institution'}
-      </p>
-      <h3 className="mt-1 text-lg font-semibold text-slate-900">
-        <Link to={`/simulations/${simulation.id}`} className="after:absolute after:inset-0 hover:text-brand-700">
-          {simulation.title}
-        </Link>
-      </h3>
-      {simulation.description && (
-        <p className="mt-2 line-clamp-2 text-sm text-slate-600">{simulation.description}</p>
-      )}
-      <p className="mt-2 text-sm text-slate-600">
-        {simulation.sceneCount} scenes · {simulation.maxRuns} {simulation.maxRuns === 1 ? 'run' : 'runs'} allowed
-      </p>
-      {runs && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-slate-600">
-          {runs.inProgressRunId ? (
+    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-within:ring-2 focus-within:ring-brand-500">
+      <div className="relative flex h-24 items-end overflow-hidden bg-sky-50 px-5 pb-3" aria-hidden="true">
+        <span className="absolute -top-10 -right-8 size-32 rounded-full bg-sky-100" />
+        <span className="absolute top-4 right-16 size-2 rounded-full bg-alert-300" />
+        <svg viewBox="0 0 200 40" className="absolute inset-x-0 bottom-0 h-10 w-full" preserveAspectRatio="none">
+          <path d="M0 26c30-12 60-14 100-4s70 10 100-2v20H0z" className="fill-sky-200/80" />
+        </svg>
+        <span className="relative flex size-12 items-center justify-center rounded-2xl bg-white text-sky-700 shadow-sm">
+          <Icon name="compass" className="size-6" />
+        </span>
+        {runs?.inProgressRunId && (
+          <span className="absolute top-3 right-3">
             <RunStatusBadge status="in_progress" />
-          ) : (
-            <span>
+          </span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col p-5">
+        <p className="text-xs font-bold text-slate-500">
+          {simulation.moduleTitle ?? 'Learning module'} · {simulation.scope === 'global' ? 'Global' : 'My institution'}
+        </p>
+        <h3 className="mt-1 text-lg leading-snug font-extrabold text-slate-900">
+          <Link to={`/simulations/${simulation.id}`} className="after:absolute after:inset-0 group-hover:text-sky-700 focus:outline-none">
+            {simulation.title}
+          </Link>
+        </h3>
+        {simulation.description && <p className="mt-1.5 line-clamp-2 text-sm text-slate-600">{simulation.description}</p>}
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-sm">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600">
+            <Icon name="layers" className="size-4 text-slate-400" />
+            {simulation.sceneCount} scenes
+          </span>
+          {runs && !runs.inProgressRunId ? (
+            <span className="font-bold text-slate-700">
               {runs.remaining} of {simulation.maxRuns} {simulation.maxRuns === 1 ? 'run' : 'runs'} left
             </span>
+          ) : (
+            !runs && (
+              <span className="font-semibold text-slate-600">
+                {simulation.maxRuns} {simulation.maxRuns === 1 ? 'run' : 'runs'} allowed
+              </span>
+            )
           )}
+          <span className="inline-flex items-center gap-1 font-extrabold text-sky-700">
+            {runs?.inProgressRunId ? 'Resume' : 'Play'}
+            <Icon name="arrowRight" className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </span>
         </div>
-      )}
+      </div>
     </article>
   )
 }
@@ -71,20 +96,21 @@ export function SimulationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold tracking-wide text-alert-600 uppercase">Learn. Prepare. Respond.</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Simulations</h1>
-          <p className="mt-2 text-slate-600">Practice emergency decision-making in branching scenarios.</p>
-        </div>
-        {isLearner && (
-          <Link to="/simulation-runs" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
-            My simulation runs →
-          </Link>
-        )}
-      </div>
+      <PageHeader
+        eyebrow="Learn. Prepare. Respond."
+        title="Simulations"
+        icon="compass"
+        description="Practise emergency decisions in realistic, branching scenarios. Every choice gets feedback."
+        actions={
+          isLearner && (
+            <ButtonLink to="/simulation-runs" variant="secondary" icon="history">
+              My simulation runs
+            </ButtonLink>
+          )
+        }
+      />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row sm:items-end">
         <div className="flex-1 sm:max-w-md">
           <TextField
             label="Search simulations"
@@ -112,9 +138,7 @@ export function SimulationsPage() {
 
       {error && <Alert variant="error">{error.message}</Alert>}
       {!data && isLoading ? (
-        <div className="flex justify-center py-12 text-brand-600" role="status" aria-label="Loading simulations">
-          <Spinner className="size-6" />
-        </div>
+        <SkeletonCards label="Loading simulations" />
       ) : simulations.length === 0 && !error ? (
         <EmptyState
           title={debounced || scope ? 'No simulations match your filters' : 'No simulations yet'}

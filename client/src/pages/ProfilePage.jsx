@@ -14,12 +14,18 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { PreferencesSection } from '../features/account/PreferencesSection'
 import { TwoStepSection } from '../features/account/TwoStepSection'
 import { useI18n } from '../i18n/useI18n'
+import { IconTile } from '../components/ui/Card'
 
-function Section({ title, description, children }) {
+function Section({ title, description, icon, children }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-      {description && <p className="mt-1 text-sm text-slate-600">{description}</p>}
+    <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-7">
+      <div className="flex items-start gap-3">
+        {icon && <IconTile name={icon} size="sm" />}
+        <div>
+          <h2 className="text-lg font-extrabold text-slate-900">{title}</h2>
+          {description && <p className="mt-0.5 text-sm text-slate-600">{description}</p>}
+        </div>
+      </div>
       <div className="mt-5">{children}</div>
     </section>
   )
@@ -67,30 +73,45 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Your profile</h1>
+      <header className="animate-rise-in flex items-center gap-4 rounded-3xl bg-brand-50 p-5 ring-1 ring-brand-100 sm:p-6">
+        <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-alert-100 text-xl font-black text-alert-800 ring-4 ring-white">
+          {user.name
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((part) => part[0]?.toUpperCase())
+            .join('')}
+        </span>
+        <div className="min-w-0">
+          <h1 className="text-2xl font-black tracking-tight text-slate-900">Your profile</h1>
+          <p className="truncate font-semibold text-slate-600">
+            {user.name} · {ROLE_LABELS[user.role] ?? user.role}
+          </p>
+        </div>
+      </header>
 
-      <Section title="Account details" description="To change your name or email, ask your institution's administrator.">
+      <Section icon="user" title="Account details" description="To change your name or email, ask your institution's administrator.">
         <dl className="grid gap-4 sm:grid-cols-2">
           {details.map(({ label, value }) => (
             <div key={label}>
-              <dt className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{label}</dt>
-              <dd className="mt-1 break-all text-sm text-slate-900">{value}</dd>
+              <dt className="text-xs font-extrabold tracking-wide text-slate-500 uppercase">{label}</dt>
+              <dd className="mt-1 text-sm font-semibold break-words text-slate-900">{value}</dd>
             </div>
           ))}
         </dl>
       </Section>
 
-      <Section title={t('settings.title')} description={t('settings.intro')}>
+      <Section icon="settings" title={t('settings.title')} description={t('settings.intro')}>
         <PreferencesSection />
       </Section>
 
       {user.security?.mfaAvailable && (
-        <Section title={t('mfa.profileTitle')}>
+        <Section icon="shieldCheck" title={t('mfa.profileTitle')}>
           <TwoStepSection />
         </Section>
       )}
 
-      <Section title="Change password" description="You will stay signed in here and be signed out on all other devices.">
+      <Section icon="lock" title="Change password" description="You will stay signed in here and be signed out on all other devices.">
         {passwordNotice && (
           <div className="mb-5">
             <Alert variant="success">{passwordNotice}</Alert>

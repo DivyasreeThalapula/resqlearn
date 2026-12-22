@@ -28,7 +28,7 @@ export function QuizResultsPage() {
     <div className="space-y-6">
       <div>
         <Link to={quiz?.canManage ? `/manage/quizzes/${quizId}` : '/manage/quizzes'} className="text-sm font-semibold text-brand-600 hover:text-brand-700">← {quiz?.title ?? 'Quiz'}</Link>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Results</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Results</h1>
         <p className="mt-1 text-sm text-slate-600">
           {user.role === ROLES.SUPER_ADMIN ? 'All learners’ attempts.' : 'Attempts by learners in your institution.'} Pass mark: {quiz?.passingScore ?? '–'}%.
         </p>
@@ -39,9 +39,9 @@ export function QuizResultsPage() {
       ) : attempts.length === 0 && !error ? (
         <EmptyState title="No attempts yet" message="Results appear here once learners take this quiz." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-sm">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <thead className="bg-slate-50/80 text-left text-xs font-extrabold tracking-wide text-slate-600 uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3">Learner</th>
                 <th scope="col" className="px-4 py-3">Attempt</th>

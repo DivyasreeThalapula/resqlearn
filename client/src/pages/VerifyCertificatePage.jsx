@@ -61,7 +61,7 @@ export function VerifyCertificatePage() {
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       {result && (
-        <div className="rounded-lg border border-slate-200 bg-white p-5 text-sm">
+        <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm p-5 text-sm">
           <p className="font-semibold text-emerald-700">
             {result.valid ? 'Verified' : 'Revoked'}
           </p>

@@ -35,7 +35,7 @@ export function MfaChallengeForm({ onExpired }) {
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">{t('mfa.challengeTitle')}</h2>
+        <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">{t('mfa.challengeTitle')}</h2>
         <p className="mt-2 text-sm text-slate-600">{useRecovery ? t('mfa.recoveryIntro') : t('mfa.challengeIntro')}</p>
       </div>
       {notice && <Alert variant="success">{notice}</Alert>}

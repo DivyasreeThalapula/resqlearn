@@ -73,13 +73,13 @@ export function DrillsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold tracking-wide text-alert-600 uppercase">Preparedness</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Safety Drills</h1>
+          <p className="text-xs font-extrabold tracking-[0.12em] text-alert-700 uppercase">Preparedness</p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">Safety Drills</h1>
         </div>
         {isAdmin && (
           <a
             href={preparednessApi.exportDrillsCsvUrl()}
-            className="inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-700"
           >
             Export CSV
           </a>

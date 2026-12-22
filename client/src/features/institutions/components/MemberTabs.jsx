@@ -7,7 +7,7 @@ export function MemberTabs({ institutionId, kinds, canAdd, onChanged }) {
   const [active, setActive] = useState(kinds[0])
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
       <div role="tablist" aria-label="People" className="mb-6 flex gap-1 border-b border-slate-200">
         {kinds.map((kind) => (
           <button

@@ -17,7 +17,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const PAGE_SIZE = 15
 const newLink =
-  'inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-700'
 const loadInstitutionNames = (signal) => institutionsApi.list({ limit: 100 }, signal)
 const noInstitutions = () => Promise.resolve(null)
 
@@ -45,8 +45,8 @@ export function ManageModulesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold tracking-wide text-alert-600 uppercase">{isSuper ? 'Super admin' : 'Institution admin'}</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Learning modules</h1>
+          <p className="text-xs font-extrabold tracking-[0.12em] text-alert-700 uppercase">{isSuper ? 'Super admin' : 'Institution admin'}</p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">Learning modules</h1>
           <p className="mt-1 text-sm text-slate-600">
             {isSuper
               ? 'Global modules reach every institution. Institution modules reach one institution only.'
@@ -61,7 +61,7 @@ export function ManageModulesPage() {
       <ModuleFilters filters={filters} onChange={setFilter}>
         <Select
           label="Status"
-          className="md:w-36"
+          className="w-full flex-[1_1_8rem] sm:w-auto"
           options={[
             { value: 'all', label: 'All' },
             { value: 'draft', label: 'Draft' },
@@ -93,9 +93,9 @@ export function ManageModulesPage() {
           action={<Link to="/manage/modules/new" className={newLink}>Create module</Link>}
         />
       ) : (
-        <div className={`overflow-x-auto rounded-xl border border-slate-200 bg-white ${isLoading ? 'opacity-60' : ''}`}>
+        <div className={`overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-sm ${isLoading ? 'opacity-60' : ''}`}>
           <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <thead className="bg-slate-50/80 text-left text-xs font-extrabold tracking-wide text-slate-600 uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3">Module</th>
                 <th scope="col" className="hidden px-4 py-3 md:table-cell">Category</th>
