@@ -21,9 +21,17 @@
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
 
   body {
-    @apply bg-slate-50 text-slate-900;
+    background-color: var(--color-slate-50, #f8fafc);
+    color: var(--color-slate-900, #0f172a);
+    overflow-x: clip;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
   }
 }

@@ -22,6 +22,18 @@ const snapshotSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const extensionSchema = new mongoose.Schema(
+  {
+    grantedBy: { type: ObjectId, ref: "User", required: true },
+    minutesAdded: { type: Number, required: true, min: 1 },
+    reason: { type: String, trim: true, maxlength: 300, default: "" },
+    previousExpiresAt: { type: Date, required: true },
+    newExpiresAt: { type: Date, required: true },
+    grantedAt: { type: Date, default: () => new Date() },
+  },
+  { _id: false }
+);
+
 const quizAttemptSchema = new mongoose.Schema(
   {
     quiz: { type: ObjectId, ref: "Quiz", required: true },
@@ -37,6 +49,8 @@ const quizAttemptSchema = new mongoose.Schema(
     revision: { type: Number, default: 0 },
     passingScore: { type: Number, required: true }, // copied from the quiz at start
     timeLimitMinutes: { type: Number, default: null },
+    extraTimeMinutes: { type: Number, default: 0, min: 0 },
+    extensions: { type: [extensionSchema], default: [] },
     totalMarks: { type: Number, required: true },
     scoreObtained: { type: Number, default: null },
     percentage: { type: Number, default: null },

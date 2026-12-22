@@ -13,7 +13,7 @@ import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const navLink =
-  'inline-flex items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 ring-inset hover:bg-slate-50'
+  'inline-flex min-h-11 items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 ring-inset hover:bg-slate-50'
 
 export function LessonPage() {
   const { moduleId, lessonId } = useParams()
@@ -90,11 +90,12 @@ export function LessonPage() {
                 <Link
                   to={`/learn/${moduleId}/lessons/${item.id}`}
                   aria-current={current ? 'page' : undefined}
-                  className={`flex gap-2 rounded-lg px-3 py-2 text-sm ${current ? 'bg-brand-50 font-semibold text-brand-800' : 'text-slate-700 hover:bg-slate-100'}`}
+                  className={`flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm ${current ? 'bg-brand-50 font-semibold text-brand-800' : 'text-slate-700 hover:bg-slate-100'}`}
                 >
-                  <span className={done ? 'text-emerald-600' : 'text-slate-400'} aria-hidden="true">
+                  <span className={done ? 'text-emerald-700' : 'text-slate-500'} aria-hidden="true">
                     {done ? '✓' : `${i + 1}.`}
                   </span>
+                  {done && <span className="sr-only">Completed:</span>}
                   <span>{item.title}</span>
                 </Link>
               </li>
@@ -103,7 +104,7 @@ export function LessonPage() {
         </ol>
       </aside>
 
-      <article className="order-1 min-w-0 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 lg:order-2">
+      <article className="order-1 min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8 lg:order-2">
         <p className="text-sm text-slate-500">
           Lesson {index + 1 || '–'} of {lessons?.length ?? '–'} · {formatMinutes(lesson.estimatedDuration)}
         </p>
