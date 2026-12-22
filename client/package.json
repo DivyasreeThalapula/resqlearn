@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:a11y": "vitest run src/test/a11y.test.jsx"
+    "test:a11y": "vitest run src/test/a11y.test.jsx",
+    "test:e2e": "playwright test"
   },
   "engines": {
     "node": ">=22.12.0"
@@ -23,6 +24,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
