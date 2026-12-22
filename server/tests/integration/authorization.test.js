@@ -11,12 +11,11 @@ import errorHandler from "../../src/middleware/errorHandler.js";
 import Institution from "../../src/modules/institutions/institution.model.js";
 import User from "../../src/modules/users/user.model.js";
 import { ROLES } from "../../src/modules/users/user.roles.js";
-import { signAccessToken } from "../../src/modules/auth/auth.tokens.js";
 import ApiError from "../../src/utils/ApiError.js";
-import { hashPassword } from "../../src/utils/password.js";
 import { scopeToInstitution } from "../../src/utils/institutionScope.js";
 import { clearTestDb, startTestDb, stopTestDb } from "../helpers/db.js";
-import { authCookieHeader, startTestServer } from "../helpers/http.js";
+import { createTestUser } from "../helpers/fixtures.js";
+import { startTestServer } from "../helpers/http.js";
 
 // A stand-in for future institution-owned data (lessons, drills, ...).
 const Resource = mongoose.model(
@@ -56,22 +55,12 @@ const buildTestApp = () => {
 };
 
 let api;
-let passwordHash;
-const createUser = async (role, institution = null) => {
-  const user = await User.create({
-    name: `${role} user`,
-    email: `${role}.${new mongoose.Types.ObjectId()}@example.com`,
-    password: passwordHash,
-    role,
-    institution,
-  });
-  return { user, cookie: authCookieHeader(signAccessToken(user._id)) };
-};
+// Super admins come with two-step sign-in set up (they must use it, issue #15).
+const createUser = (role, institution = null) => createTestUser(role, { institution });
 const get = (path, cookie) => api.request("GET", path, { cookie });
 
 before(async () => {
   await startTestDb();
-  passwordHash = await hashPassword("safePass123");
   api = await startTestServer(buildTestApp());
 });
 after(async () => {

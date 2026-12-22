@@ -135,9 +135,9 @@ describe("offline bundle", () => {
     const res = await call("GET", `/api/modules/${module._id}/offline`, cookie);
     assert.equal(res.status, 200, res.text);
     assert.equal(res.headers.get("cache-control"), "no-store");
-    assert.equal(res.body.module.id, String(module._id));
-    assert.equal(res.body.lessons.length, 2);
-    assert.equal(res.body.progress.completionPercentage, 0);
+    assert.equal(res.body.bundle.module.id, String(module._id));
+    assert.equal(res.body.bundle.lessons.length, 2);
+    assert.equal(res.body.bundle.progress.completionPercentage, 0);
   });
 
   it("is not available for drafts", async () => {

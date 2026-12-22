@@ -158,7 +158,8 @@ describe("two-step sign-in (TOTP)", () => {
   });
 
   it("super admins must set it up and can't get around it", async () => {
-    const { user, cookie } = await createTestUser(ROLES.SUPER_ADMIN);
+    // One who hasn't set it up yet (the fixture otherwise sets it up for them).
+    const { user, cookie } = await createTestUser(ROLES.SUPER_ADMIN, { mfa: false });
     const blocked = await call("GET", "/api/institutions", { cookie });
     assert.equal(blocked.status, 403);
     assert.equal(blocked.body.code, "MFA_SETUP_REQUIRED");
@@ -174,10 +175,23 @@ describe("two-step sign-in (TOTP)", () => {
     const token = tokenIn(await waitForEmail(user.email));
     const reset = await call("POST", "/api/auth/password/reset", { body: { token, newPassword: "brandNew123" } });
     assert.equal(findAuthCookie(reset.setCookies)?.value || null, null);
-    assert.equal((await login(user.email, "brandNew123")).body.mfaRequired, true);
-    // Super admins can't turn it off.
-    const off = await call("POST", "/api/auth/mfa/disable", { cookie: session, body: { password: TEST_PASSWORD, code: codeAt(secret, 1) } });
-    assert.equal(off.status, 403);
+    // A fresh login after password reset still requires MFA.
+    const freshLogin = await login(user.email, "brandNew123");
+    assert.equal(freshLogin.body.mfaRequired, true);
+
+    // Complete MFA to obtain a valid, fresh session.
+    const verified = await call("POST", "/api/auth/mfa/challenge", {
+      cookie: challengeFrom(freshLogin),
+      body: { code: codeAt(secret, 0) },
+    });
+    assert.equal(verified.status, 200, verified.text);
+
+    // Super admins can't turn off MFA, even with a valid session.
+    const off = await call("POST", "/api/auth/mfa/disable", {
+      cookie: sessionFrom(verified),
+      body: { password: "brandNew123", code: codeAt(secret, 1) },
+    });
+    assert.equal(off.status, 403, off.text);
   });
 
   it("turning it off needs the current password AND a valid code", async () => {
