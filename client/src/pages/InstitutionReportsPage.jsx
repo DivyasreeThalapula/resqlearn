@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { Alert } from '../components/ui/Alert'
 import { FullPageLoader } from '../components/ui/FullPageLoader'
 import { Pagination } from '../components/ui/Pagination'
+import { ResponsiveTable } from '../components/ui/ResponsiveTable'
 import { Select } from '../components/ui/Select'
 import { StatCard } from '../components/ui/StatCard'
 import { TextField } from '../components/ui/TextField'
@@ -12,6 +13,27 @@ import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const fmtPct = (v) => (v === null || v === undefined ? '—' : `${v}%`)
+
+const CLASS_COLUMNS = [
+  {
+    key: 'class',
+    label: 'Class',
+    render: (c) => (
+      <span className="font-medium text-slate-900">
+        {c.name} <span className="text-slate-500">({c.academicYear})</span>
+      </span>
+    ),
+  },
+  { key: 'students', label: 'Students', render: (c) => c.studentCount },
+  { key: 'completion', label: 'Module completion', render: (c) => fmtPct(c.moduleCompletionRatePct) },
+  { key: 'quizAvg', label: 'Quiz avg', render: (c) => fmtPct(c.quizAvgPct) },
+  { key: 'quizPass', label: 'Quiz pass', render: (c) => fmtPct(c.quizPassRatePct) },
+  {
+    key: 'simulations',
+    label: 'Simulations',
+    render: (c) => `${c.simulationRunsCompleted}/${c.simulationRunsStarted} done (${c.simulationRunsInProgress} active)`,
+  },
+]
 
 export function InstitutionReportsPage() {
   useDocumentTitle('Institution Reports')
@@ -61,7 +83,7 @@ export function InstitutionReportsPage() {
         </div>
         <a
           href={reportsApi.institutionCsvUrl({ classId, from, to })}
-          className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+          className="inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
         >
           Export CSV
         </a>
@@ -112,35 +134,8 @@ export function InstitutionReportsPage() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-slate-200 text-sm">
-          <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-600 uppercase">
-            <tr>
-              <th className="px-4 py-3">Class</th>
-              <th className="px-4 py-3">Students</th>
-              <th className="px-4 py-3">Module completion</th>
-              <th className="px-4 py-3">Quiz avg</th>
-              <th className="px-4 py-3">Quiz pass</th>
-              <th className="px-4 py-3">Simulations</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {classes.map((c) => (
-              <tr key={c.id}>
-                <td className="px-4 py-3 font-medium text-slate-900">
-                  {c.name} <span className="text-slate-500">({c.academicYear})</span>
-                </td>
-                <td className="px-4 py-3">{c.studentCount}</td>
-                <td className="px-4 py-3">{fmtPct(c.moduleCompletionRatePct)}</td>
-                <td className="px-4 py-3">{fmtPct(c.quizAvgPct)}</td>
-                <td className="px-4 py-3">{fmtPct(c.quizPassRatePct)}</td>
-                <td className="px-4 py-3">
-                  {c.simulationRunsCompleted}/{c.simulationRunsStarted} done ({c.simulationRunsInProgress} active)
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="space-y-2">
+        <ResponsiveTable columns={CLASS_COLUMNS} rows={classes} rowKey={(c) => c.id} emptyMessage="No classes found." />
         {data?.pagination && (
           <Pagination
             page={data.pagination.page}

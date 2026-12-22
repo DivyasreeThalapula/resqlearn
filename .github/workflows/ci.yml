@@ -60,6 +60,9 @@ jobs:
       - name: Client tests
         run: npm run test:client
 
+      - name: Accessibility and responsive tests
+        run: npm --prefix client run test:a11y
+
   audit:
     name: Dependency audit (production, high and critical)
     runs-on: ubuntu-24.04

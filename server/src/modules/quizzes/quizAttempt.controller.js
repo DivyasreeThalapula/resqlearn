@@ -4,6 +4,7 @@ import {
   assertAttemptQuizAccessible,
   findAccessibleAttempt,
   findOwnAttempt,
+  grantExtraTime as grantExtraTimeService,
   listMyAttempts,
   listQuizResults,
   saveAnswer,
@@ -67,5 +68,14 @@ export const submit = async (req, res) => {
     success: true,
     message: finished.status === ATTEMPT_STATUSES.EXPIRED ? "Time was up: your saved answers were marked" : "Quiz submitted",
     attempt: toAttemptResult(finished),
+  });
+};
+
+export const grantExtraTime = async (req, res) => {
+  const attempt = await grantExtraTimeService(req.user, req.validated.params.attemptId, req.validated.body);
+  res.status(200).json({
+    success: true,
+    message: `Granted ${req.validated.body.minutes} extra minutes`,
+    attempt: toAttemptInProgress(attempt),
   });
 };

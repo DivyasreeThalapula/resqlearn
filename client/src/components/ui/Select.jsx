@@ -16,7 +16,7 @@ export function Select({ label, error, options, id, className = '', hideLabel = 
         id={selectId}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? messageId : undefined}
-        className={`block w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:ring-2 focus:outline-none ${
+        className={`block min-h-11 w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:ring-2 focus:outline-none ${
           hideLabel ? '' : 'mt-1.5'
         } ${error ? 'border-red-400 focus:ring-red-200' : 'border-slate-300 focus:border-brand-500 focus:ring-brand-200'}`}
         {...props}
@@ -28,7 +28,7 @@ export function Select({ label, error, options, id, className = '', hideLabel = 
         ))}
       </select>
       {error && (
-        <p id={messageId} className="mt-1.5 text-sm text-red-600">
+        <p id={messageId} role="alert" aria-live="polite" className="mt-1.5 text-sm text-red-600">
           {error}
         </p>
       )}

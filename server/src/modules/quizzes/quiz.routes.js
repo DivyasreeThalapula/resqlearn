@@ -10,6 +10,7 @@ import { ROLES } from "../users/user.roles.js";
 import * as quizzes from "./quiz.controller.js";
 import { toPublicQuiz } from "./quiz.serializer.js";
 import * as attempts from "./quizAttempt.controller.js";
+import { grantExtraTimeSchema } from "./quizAttempt.schemas.js";
 import { loadVisibleQuiz, requireQuizManager } from "./quiz.middleware.js";
 import {
   attemptParamsSchema,
@@ -87,6 +88,13 @@ export const createQuizAttemptRouter = () => {
     validateParams(attemptParamsSchema),
     validateBody(submitAttemptSchema),
     attempts.submit
+  );
+  router.post(
+    "/:attemptId/extra-time",
+    authorize(SUPER_ADMIN, INSTITUTION_ADMIN),
+    validateParams(attemptParamsSchema),
+    validateBody(grantExtraTimeSchema),
+    attempts.grantExtraTime
   );
 
   return router;

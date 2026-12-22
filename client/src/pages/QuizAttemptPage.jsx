@@ -77,7 +77,7 @@ function TakeQuiz({ attempt, quizTitle, onFinished }) {
             onClick={() => setIndex(i)}
             aria-current={i === index ? 'step' : undefined}
             aria-label={`Question ${i + 1}${answers[q.id] ? ', answered' : ''}`}
-            className={`size-9 rounded-lg text-sm font-semibold ring-1 ring-inset ${
+            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-sm font-semibold ring-1 ring-inset ${
               i === index ? 'bg-brand-600 text-white ring-brand-600' : answers[q.id] ? 'bg-brand-50 text-brand-800 ring-brand-200' : 'bg-white text-slate-600 ring-slate-300 hover:bg-slate-50'
             }`}
           >
@@ -88,7 +88,7 @@ function TakeQuiz({ attempt, quizTitle, onFinished }) {
 
       {error && <Alert variant="error">{error}</Alert>}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="question-text">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="question-text">
         <p className="text-sm text-slate-500">
           Question {index + 1} of {total} · {question.marks} {question.marks === 1 ? 'mark' : 'marks'}
         </p>
@@ -102,7 +102,7 @@ function TakeQuiz({ attempt, quizTitle, onFinished }) {
             return (
               <label
                 key={option.id}
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${checked ? 'border-brand-500 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'}`}
+                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${checked ? 'border-brand-500 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'}`}
               >
                 <input type="radio" name={`q-${question.id}`} value={option.id} checked={checked} onChange={() => choose(option.id)} className="mt-0.5 size-4 border-slate-300 text-brand-600" />
                 <span className="text-slate-800">
@@ -121,7 +121,7 @@ function TakeQuiz({ attempt, quizTitle, onFinished }) {
         <Button variant="secondary" onClick={() => setIndex((i) => i - 1)} disabled={index === 0}>
           ← Previous
         </Button>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           {index < total - 1 && (
             <Button variant="secondary" onClick={() => setIndex((i) => i + 1)}>
               Next →

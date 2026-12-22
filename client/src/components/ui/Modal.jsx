@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef } from 'react'
 
-/** A simple accessible dialog: Escape or the backdrop closes it, focus moves inside. */
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** A simple accessible dialog: Escape or the backdrop closes it, focus moves inside and traps Tab. */
 export function Modal({ title, onClose, children, size = 'md' }) {
   const titleId = useId()
   const panelRef = useRef(null)
@@ -8,9 +11,28 @@ export function Modal({ title, onClose, children, size = 'md' }) {
   useEffect(() => {
     const previouslyFocused = document.activeElement
     panelRef.current?.querySelector('input, select, textarea, button:not([data-close])')?.focus()
+
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        onClose()
+        return
+      }
+      if (event.key !== 'Tab' || !panelRef.current) return
+
+      const focusables = Array.from(panelRef.current.querySelectorAll(FOCUSABLE_SELECTOR))
+      if (focusables.length === 0) return
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
+
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
@@ -38,7 +60,7 @@ export function Modal({ title, onClose, children, size = 'md' }) {
             type="button"
             data-close
             onClick={onClose}
-            className="rounded-md p-1 text-slate-400 hover:text-slate-600"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
             aria-label="Close"
           >
             <svg viewBox="0 0 20 20" className="size-5" fill="currentColor" aria-hidden="true">

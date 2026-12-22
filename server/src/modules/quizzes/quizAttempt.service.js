@@ -2,6 +2,7 @@ import ApiError from "../../utils/ApiError.js";
 import { paginate } from "../../utils/pagination.js";
 import { issueCertificateIfEligible } from "../certificates/certificate.service.js";
 import User from "../users/user.model.js";
+import { ROLES } from "../users/user.roles.js";
 import { attemptAccessFilter } from "./quiz.access.js";
 import { ATTEMPT_STATUSES } from "./quiz.constants.js";
 import { gradeAttempt, isExpired } from "./quiz.grading.js";
@@ -175,6 +176,58 @@ export const submitAttempt = async (attempt) => {
   if (!finished) throw alreadyFinished();
   await maybeIssueQuizCertificate(finished);
   return finished;
+};
+
+/** Grants extra time on an in-progress timed attempt, scoped by role and institution. */
+export const grantExtraTime = async (adminUser, attemptId, { minutes, reason = "" }) => {
+  if (adminUser.role !== ROLES.SUPER_ADMIN && adminUser.role !== ROLES.INSTITUTION_ADMIN) {
+    throw ApiError.forbidden("Only administrators can grant extra quiz time");
+  }
+
+  const attempt = await QuizAttempt.findById(attemptId);
+  if (!attempt) throw ApiError.notFound("Attempt not found");
+
+  if (
+    adminUser.role === ROLES.INSTITUTION_ADMIN &&
+    (!attempt.institution || String(attempt.institution) !== String(adminUser.institution))
+  ) {
+    throw ApiError.notFound("Attempt not found");
+  }
+
+  if (attempt.status !== IN_PROGRESS) {
+    throw ApiError.conflict("Extra time can only be granted to an in-progress attempt");
+  }
+  if (!attempt.expiresAt) {
+    throw ApiError.badRequest("This attempt does not have a time limit");
+  }
+
+  const now = new Date();
+  const previousExpiresAt = attempt.expiresAt;
+  const newExpiresAt = new Date(previousExpiresAt.getTime() + minutes * 60_000);
+
+  const updated = await QuizAttempt.findOneAndUpdate(
+    { _id: attempt._id, status: IN_PROGRESS, expiresAt: previousExpiresAt },
+    {
+      $set: { expiresAt: newExpiresAt },
+      $inc: { extraTimeMinutes: minutes },
+      $push: {
+        extensions: {
+          grantedBy: adminUser._id,
+          minutesAdded: minutes,
+          reason,
+          previousExpiresAt,
+          newExpiresAt,
+          grantedAt: now,
+        },
+      },
+    },
+    { returnDocument: "after" }
+  );
+
+  if (!updated) {
+    throw ApiError.conflict("Attempt deadline changed while granting extra time. Please try again.");
+  }
+  return updated;
 };
 
 /** { quizId: title } for attempt lists. */
