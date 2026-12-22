@@ -76,7 +76,12 @@ export const toAttemptInProgress = (attempt) => ({
 /** A finished attempt: score, pass/fail, and for every question the answer given, the correct one and why. */
 export const toAttemptResult = (attempt) => {
   const grade = gradeAttempt(attempt);
-  const byQuestion = new Map(grade.results.map((r) => [r.question, r]));
+  const byQuestion = new Map(grade.results.map((r) => [String(r.question), r]));
+  const answersMap =
+    attempt.answers instanceof Map
+      ? attempt.answers
+      : new Map(Object.entries(attempt.answers ?? {}));
+
   return {
     ...attemptBase(attempt),
     scoreObtained: attempt.scoreObtained,
@@ -85,21 +90,31 @@ export const toAttemptResult = (attempt) => {
     questions: [...attempt.questions]
       .sort((a, b) => a.order - b.order)
       .map((q) => {
-        const result = byQuestion.get(String(q.question));
+        const key = String(q.question);
+        const result = byQuestion.get(key);
+        const rawAnswer = answersMap.get(key);
+        const selectedOptionId = Array.isArray(rawAnswer)
+          ? rawAnswer.map(String)
+          : rawAnswer
+            ? String(rawAnswer)
+            : null;
+        const correctOptionId = q.correctOption ? String(q.correctOption) : null;
+
         return {
-          id: String(q.question),
+          id: key,
           text: q.text,
           options: options(q.options),
           marks: q.marks,
-          selectedOptionId: result.selectedOption,
-          correctOptionId: result.correctOption,
-          isCorrect: result.isCorrect,
-          marksAwarded: result.marksAwarded,
+          selectedOptionId,
+          correctOptionId,
+          isCorrect: result?.isCorrect ?? false,
+          marksAwarded: result?.marksAwarded ?? 0,
           explanation: q.explanation,
         };
       }),
   };
 };
+
 
 /** One line in a history or results list (no questions). */
 export const toAttemptSummary = (attempt, { quizTitle, learner } = {}) => ({
