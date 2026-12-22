@@ -8,7 +8,13 @@ import { ROLES } from "../../src/modules/users/user.roles.js";
 import { resetSuperAdminPassword } from "../../src/modules/auth/account.service.js";
 import { verifyPassword } from "../../src/utils/password.js";
 import { clearTestDb, startTestDb, stopTestDb } from "../helpers/db.js";
-import { createTestInstitution, createTestUser, REGISTRATION_CONSENT, TEST_PASSWORD } from "../helpers/fixtures.js";
+import {
+  createTestInstitution,
+  createTestUser,
+  REGISTRATION_CONSENT,
+  signInWithPassword,
+  TEST_PASSWORD,
+} from "../helpers/fixtures.js";
 import { authCookieHeader, findAuthCookie, startTestServer } from "../helpers/http.js";
 import { TEST_JWT_SECRET } from "../helpers/testEnv.js";
 
@@ -21,9 +27,14 @@ const cookieFrom = (res) => authCookieHeader(findAuthCookie(res.setCookies).valu
 const me = (cookie) => call("GET", "/api/auth/me", cookie);
 const changePassword = (cookie, body) => call("PATCH", "/api/auth/password", cookie, body);
 
-/** Logs in through the API, as a browser would, and returns the session cookie. */
-const loginAs = async (user, password = TEST_PASSWORD) => {
-  const res = await login(user.email, password);
+/**
+ * Logs in through the API, as a browser would, and returns the session cookie.
+ * Takes a user, or a fixture ({ user, totpSecret }) for an account with
+ * two-step sign-in (every super admin), which also answers the code step.
+ */
+const loginAs = async (account, password = TEST_PASSWORD) => {
+  const user = account.user ?? account;
+  const res = await signInWithPassword(api, { user, email: user.email, password, totpSecret: account.totpSecret });
   assert.equal(res.status, 200, `login as ${user.email}`);
   return cookieFrom(res);
 };
@@ -297,13 +308,16 @@ describe("who am I", () => {
 
 describe("super admin password reset (command-line script)", () => {
   it("resets only super admin accounts and ends their sessions", async () => {
-    const { user } = await createTestUser(ROLES.SUPER_ADMIN);
-    const session = await loginAs(user);
+    const superAdmin = await createTestUser(ROLES.SUPER_ADMIN);
+    const { user } = superAdmin;
+    const session = await loginAs(superAdmin);
 
     await resetSuperAdminPassword({ email: user.email, newPassword: NEW_PASSWORD });
     assert.equal((await me(session)).status, 401);
-    const res = await login(user.email, NEW_PASSWORD);
-    assert.equal(res.status, 200);
+    assert.equal((await login(user.email, TEST_PASSWORD)).status, 401, "the old password stops working");
+    // The new password works, and two-step sign-in still applies afterwards.
+    const res = await signInWithPassword(api, { user, password: NEW_PASSWORD, totpSecret: superAdmin.totpSecret });
+    assert.equal(res.status, 200, res.text);
     assert.equal(res.body.user.mustChangePassword, false, "they typed the password themselves");
 
     const { user: admin } = await createTestUser(ROLES.INSTITUTION_ADMIN, {

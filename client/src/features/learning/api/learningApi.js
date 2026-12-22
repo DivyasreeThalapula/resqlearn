@@ -37,4 +37,7 @@ export const learningApi = {
   setLastLesson: (moduleId, lessonId) =>
     apiClient.put(`${base(moduleId)}/progress/last-lesson`, { lessonId }).then((res) => res.data.progress),
   myProgress: (signal) => apiClient.get('/progress', { signal }).then((res) => res.data.progress),
+
+  // Offline reading (issue #15): the module, its lessons' text and progress in one response.
+  offlineBundle: (moduleId) => apiClient.get(`${base(moduleId)}/offline`).then((res) => res.data.bundle),
 }

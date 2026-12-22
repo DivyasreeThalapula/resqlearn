@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useOffline } from '../features/offline/useOffline'
 import { Link, useParams } from 'react-router-dom'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
@@ -16,6 +17,7 @@ const navLink =
   'inline-flex min-h-11 items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 ring-inset hover:bg-slate-50'
 
 export function LessonPage() {
+  const { recordCompletion } = useOffline()
   const { moduleId, lessonId } = useParams()
   const { user } = useAuth()
   const isLearner = user.role === ROLES.STUDENT || user.role === ROLES.TEACHER
@@ -62,7 +64,9 @@ export function LessonPage() {
     setIsSaving(true)
     setSaveError('')
     try {
-      setSavedProgress(await learningApi.setLessonCompleted(moduleId, lessonId, !isCompleted))
+      // Queued and synced later if the connection is lost (issue #15).
+      const { progress: updated } = await recordCompletion({ moduleId, lessonId, completed: !isCompleted, progress })
+      setSavedProgress(updated)
     } catch (err) {
       setSaveError(err.message)
     } finally {

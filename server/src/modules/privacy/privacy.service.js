@@ -10,6 +10,7 @@ import { ATTEMPT_STATUSES } from "../quizzes/quiz.constants.js";
 import { RUN_STATUSES } from "../simulations/simulation.constants.js";
 import Simulation from "../simulations/simulation.model.js";
 import SimulationRun from "../simulations/simulationRun.model.js";
+import EmailToken from "../auth/emailToken.model.js";
 import User from "../users/user.model.js";
 import { ROLES } from "../users/user.roles.js";
 import ConsentRecord from "./consentRecord.model.js";
@@ -144,6 +145,13 @@ export const exportUserData = async (user) => {
       createdAt: isoOrNull(user.createdAt),
       updatedAt: isoOrNull(user.updatedAt),
       deactivatedAt: isoOrNull(user.deactivatedAt),
+      emailVerifiedAt: isoOrNull(user.emailVerifiedAt),
+      // Whether two-step sign-in is on; never the secret or recovery codes.
+      twoStepVerification: Boolean(user.mfa?.enabled),
+      preferences: {
+        language: user.preferences?.language ?? "en",
+        dataSaver: Boolean(user.preferences?.dataSaver),
+      },
     },
     privacy: {
       noticeVersion: user.privacyNoticeVersion ?? null,
@@ -245,6 +253,8 @@ export const anonymiseUser = async (user, now = new Date()) => {
   await Promise.all([
     QuizAttempt.deleteMany({ user: user._id, status: ATTEMPT_STATUSES.IN_PROGRESS }),
     SimulationRun.deleteMany({ user: user._id, status: RUN_STATUSES.IN_PROGRESS }),
+    // Unused email links (verification, password reset) go too.
+    EmailToken.deleteMany({ user: user._id }),
   ]);
 
   user.set({
@@ -256,6 +266,10 @@ export const anonymiseUser = async (user, now = new Date()) => {
     anonymisedAt: now,
     mustChangePassword: false,
     tokenVersion: (user.tokenVersion ?? 0) + 1,
+    emailVerifiedAt: null,
+    emailVerificationRequired: false,
+    // Two-step sign-in secrets and recovery-code hashes are removed.
+    mfa: { enabled: false, enabledAt: null, secret: null, pendingSecret: null, pendingCreatedAt: null, lastUsedStep: -1, recoveryCodes: [] },
   });
   return user.save();
 };

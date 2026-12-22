@@ -102,3 +102,60 @@ export const createRegisterLimiter = (limit = config.rateLimits.register) =>
     legacyHeaders: false,
     ...tooManyRequests("Too many accounts created from this network. Please try again later."),
   });
+
+/** The normalised email in the body, for limiters keyed on it. */
+const bodyEmail = (req) => (typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "");
+
+/**
+ * "Forgot password", per IP address + email: a few requests are enough for a
+ * real person, and it stops anyone flooding one inbox. The same 202 answer is
+ * given either way, so the limit reveals nothing about accounts.
+ */
+export const createForgotPasswordLimiter = (limit = 5) =>
+  rateLimit({
+    windowMs: FIFTEEN_MINUTES,
+    limit,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${bodyEmail(req)}`,
+    ...tooManyRequests("Too many requests. Please wait 15 minutes and try again."),
+  });
+
+/** Opening email links (reset password, verify email), per IP address; failures only. */
+export const createEmailLinkLimiter = (limit = 20) =>
+  rateLimit({
+    windowMs: FIFTEEN_MINUTES,
+    limit,
+    skipSuccessfulRequests: true,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    ...tooManyRequests("Too many attempts. Please wait 15 minutes and try again."),
+  });
+
+/** Re-sending the verification email, per signed-in user. Must run after `authenticate`. */
+export const createEmailResendLimiter = (limit = 3) =>
+  rateLimit({
+    windowMs: ONE_HOUR,
+    limit,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: (req) => `user:${req.user?._id ?? "anonymous"}`,
+    ...tooManyRequests("You've asked for several emails recently. Please wait an hour and try again."),
+  });
+
+/**
+ * Two-step codes (sign-in challenge, enabling, disabling), per account or
+ * challenge: a 6-digit code must not be guessable by trying many. Only
+ * wrong codes count. `key(req)` says which account the attempt is for (or
+ * null to fall back to the IP address).
+ */
+export const createMfaLimiter = ({ limit = 5, key } = {}) =>
+  rateLimit({
+    windowMs: FIFTEEN_MINUTES,
+    limit,
+    skipSuccessfulRequests: true,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: (req) => `mfa:${key(req) ?? `ip:${ipKeyGenerator(req.ip)}`}`,
+    ...tooManyRequests("Too many incorrect codes. Please wait 15 minutes and try again."),
+  });

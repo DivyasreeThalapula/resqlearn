@@ -15,6 +15,7 @@
     "db:indexes": "node scripts/syncIndexes.js",
     "privacy:retention": "node scripts/applyRetention.js",
     "reset-super-admin-password": "node scripts/resetSuperAdminPassword.js",
+    "reset-mfa": "node scripts/resetMfa.js",
     "seed:starter": "node scripts/seedStarterContent.js"
   },
   "engines": {

@@ -1,3 +1,5 @@
+import { DEFAULT_LANGUAGE } from "../../config/languages.js";
+import { canUseMfa, isMfaRequired, isMfaSetupRequired } from "../auth/mfa.rules.js";
 import { toPublicPrivacy } from "../privacy/privacy.rules.js";
 
 /**
@@ -14,6 +16,19 @@ export const toPublicUser = (user) => ({
   isActive: user.isActive,
   mustChangePassword: Boolean(user.mustChangePassword),
   privacy: toPublicPrivacy(user),
+  // Account security: never secrets, only what the interface needs to show.
+  security: {
+    emailVerified: Boolean(user.emailVerifiedAt),
+    emailVerificationPending: Boolean(user.emailVerificationRequired) && !user.emailVerifiedAt,
+    mfaAvailable: canUseMfa(user),
+    mfaRequired: isMfaRequired(user),
+    mfaEnabled: Boolean(user.mfa?.enabled),
+    mfaSetupRequired: isMfaSetupRequired(user),
+  },
+  preferences: {
+    language: user.preferences?.language ?? DEFAULT_LANGUAGE,
+    dataSaver: Boolean(user.preferences?.dataSaver),
+  },
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
 });

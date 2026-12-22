@@ -9,6 +9,7 @@ import { SourceReferencesEditor } from '../../review/components/SourceReferences
 import { sanitizeSourceReferences } from '../../review/sourceReferences'
 import { objectivesFromText, validateModule } from '../validation'
 import { InstitutionPicker } from './InstitutionPicker'
+import { LanguageSelect } from '../../../i18n/LanguageSelect'
 
 const toValues = (module) => ({
   title: module?.title ?? '',
@@ -19,6 +20,7 @@ const toValues = (module) => ({
   thumbnailUrl: module?.thumbnailUrl ?? '',
   learningObjectives: (module?.learningObjectives ?? []).join('\n'),
   sourceReferences: module?.sourceReferences ?? [],
+  language: module?.language ?? 'en',
   scope: 'global',
   institution: '',
 })
@@ -57,6 +59,7 @@ export function ModuleForm({ module, chooseAudience = false, onSubmit, onCancel,
       thumbnailUrl: values.thumbnailUrl.trim(),
       learningObjectives: objectivesFromText(values.learningObjectives),
       sourceReferences: sanitizeSourceReferences(values.sourceReferences),
+      language: values.language,
     }
     if (!module && !payload.thumbnailUrl) delete payload.thumbnailUrl
     if (chooseAudience) {
@@ -118,6 +121,7 @@ export function ModuleForm({ module, chooseAudience = false, onSubmit, onCancel,
         <Select label="Difficulty" options={[{ value: '', label: 'Choose…' }, ...DIFFICULTIES]} {...field('difficulty')} />
         <TextField label="Duration (minutes)" type="number" min={1} max={LIMITS.moduleDurationMax} inputMode="numeric" {...field('estimatedDuration')} />
       </div>
+      <LanguageSelect className="sm:w-64" label="Content language" {...field('language')} />
       <TextArea
         label="Learning objectives (optional)"
         rows={4}

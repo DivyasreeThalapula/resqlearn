@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { objectIdSchema, paginationQuerySchema, searchField } from "../../utils/queryParams.js";
-import { atLeastOneField, clearable, collapseSpaces } from "../../utils/schemaHelpers.js";
+import { atLeastOneField, clearable, collapseSpaces, languageField } from "../../utils/schemaHelpers.js";
 import { SCOPES } from "../learning/learning.constants.js";
 import { sourceReferencesField } from "../review/review.schemas.js";
 import { PROTECTED_GOVERNANCE_FIELDS } from "../review/review.service.js";
@@ -55,6 +55,7 @@ export const createQuizSchema = z
     passingScore: passingScore.optional(),
     maxAttempts: maxAttempts.optional(),
     sourceReferences: sourceReferencesField.optional(),
+    language: languageField.optional(),
   })
   .strict();
 
@@ -67,6 +68,7 @@ export const updateQuizSchema = z
     passingScore: passingScore.optional(),
     maxAttempts: maxAttempts.optional(),
     sourceReferences: sourceReferencesField.optional(),
+    language: languageField.optional(),
   })
   .strict()
   .refine(...atLeastOneField);
@@ -85,6 +87,7 @@ export const listQuizzesQuerySchema = paginationQuerySchema
     module: objectIdSchema.optional(),
     scope: z.enum(Object.values(SCOPES), { error: "Scope must be global or institution" }).optional(),
     status: z.enum(["draft", "in_review", "published", "all"], { error: "Status must be draft, in_review, published or all" }).default("all"),
+    language: languageField.optional(),
   })
   .strict();
 

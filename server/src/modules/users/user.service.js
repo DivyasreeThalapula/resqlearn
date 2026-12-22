@@ -6,9 +6,11 @@ import { containsText, statusFilter } from "../../utils/queryParams.js";
 import User from "./user.model.js";
 
 /** Only these privacy fields may be set when an account is created. */
-const pickPrivacyFields = ({ ageGroup, privacyNoticeVersion, privacyNoticeAcceptedAt }) =>
+const pickPrivacyFields = ({ ageGroup, privacyNoticeVersion, privacyNoticeAcceptedAt, emailVerificationRequired }) =>
   Object.fromEntries(
-    Object.entries({ ageGroup, privacyNoticeVersion, privacyNoticeAcceptedAt }).filter(([, value]) => value !== undefined)
+    Object.entries({ ageGroup, privacyNoticeVersion, privacyNoticeAcceptedAt, emailVerificationRequired }).filter(
+      ([, value]) => value !== undefined
+    )
   );
 
 export const DUPLICATE_EMAIL_MESSAGE = "An account with this email already exists";

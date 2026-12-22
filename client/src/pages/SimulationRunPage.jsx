@@ -1,4 +1,6 @@
 import { useCallback, useState } from 'react'
+import { RequiresConnection } from '../features/offline/RequiresConnection'
+import { useOffline } from '../features/offline/useOffline'
 import { Link, useParams } from 'react-router-dom'
 import { Alert } from '../components/ui/Alert'
 import { FullPageLoader } from '../components/ui/FullPageLoader'
@@ -19,6 +21,8 @@ function PlaySimulation({ run, simulationTitle, onUpdated }) {
   const lastStep = steps.length > 0 ? steps[steps.length - 1] : null
   const currentScene = run.currentScene
 
+  // Every step is decided on the server, so this needs a connection (issue #15).
+  const { online } = useOffline()
   const choose = async (choiceId) => {
     setIsSubmitting(true)
     setSelectedChoiceId(choiceId)
@@ -104,6 +108,9 @@ function PlaySimulation({ run, simulationTitle, onUpdated }) {
         </h1>
         <p className="mt-3 whitespace-pre-line text-slate-700">{currentScene.text}</p>
 
+        <div className="mt-6">
+          <RequiresConnection />
+        </div>
         <div className="mt-6 space-y-3" role="group" aria-label="Available choices">
           <p className="text-sm font-semibold text-slate-900">What do you do next?</p>
           {currentScene.choices.map((choice, i) => {
@@ -112,7 +119,7 @@ function PlaySimulation({ run, simulationTitle, onUpdated }) {
               <button
                 key={choice.id}
                 type="button"
-                disabled={isSubmitting}
+                disabled={isSubmitting || !online}
                 onClick={() => choose(choice.id)}
                 className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-60 ${
                   isChosen

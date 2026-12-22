@@ -1,16 +1,51 @@
 import { Router } from "express";
-import authenticate, { authenticateAllowingPasswordChange } from "../../middleware/authenticate.js";
+import authenticate, { authenticateAllowingMfaSetup, authenticateAllowingPasswordChange } from "../../middleware/authenticate.js";
 import { validateBody } from "../../middleware/validate.js";
 import {
+  createEmailLinkLimiter,
+  createEmailResendLimiter,
+  createForgotPasswordLimiter,
   createLoginLimiter,
+  createMfaLimiter,
   createPasswordChangeLimiter,
   createRegisterLimiter,
 } from "../../middleware/rateLimiters.js";
 import config from "../../config/env.js";
 import ApiError from "../../utils/ApiError.js";
 import { REGISTRATION_MODES } from "../privacy/privacy.constants.js";
-import { changePasswordSchema, loginSchema, registerSchema } from "./auth.schemas.js";
-import { changePassword, getCurrentUser, login, logout, register, revokeSessions } from "./auth.controller.js";
+import {
+  changePasswordSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  mfaChallengeSchema,
+  mfaCodeSchema,
+  mfaDisableSchema,
+  preferencesSchema,
+  registerSchema,
+  resetPasswordSchema,
+  verifyEmailSchema,
+} from "./auth.schemas.js";
+import {
+  capabilities,
+  challengeFrom,
+  changePassword,
+  forgotPassword,
+  getCurrentUser,
+  login,
+  logout,
+  mfaChallenge,
+  mfaDisable,
+  mfaEnable,
+  mfaRecoveryCodes,
+  mfaSetup,
+  mfaStatus,
+  register,
+  resendVerification,
+  updatePreferences,
+  resetPassword,
+  revokeSessions,
+  verifyEmail,
+} from "./auth.controller.js";
 
 const noStore = (req, res, next) => {
   // Auth responses contain personal data and must never be cached.
@@ -39,6 +74,10 @@ const createAuthRouter = ({
   loginLimit,
   registerLimit,
   passwordChangeLimit,
+  forgotPasswordLimit,
+  emailLinkLimit,
+  emailResendLimit,
+  mfaLimit,
   publicRegistration = config.privacy.publicRegistration,
 } = {}) => {
   const router = Router();
@@ -65,6 +104,35 @@ const createAuthRouter = ({
   );
 
   router.post("/sessions/revoke", authenticate, revokeSessions);
+  // Open while a password change or two-step setup is due, so those screens can be shown in the right language.
+  router.patch("/preferences", authenticateAllowingPasswordChange, validateBody(preferencesSchema), updatePreferences);
+
+  // Email: verification and password reset (issue #15).
+  router.get("/capabilities", capabilities);
+  router.post(
+    "/password/forgot",
+    createForgotPasswordLimiter(forgotPasswordLimit),
+    validateBody(forgotPasswordSchema),
+    forgotPassword
+  );
+  router.post("/password/reset", createEmailLinkLimiter(emailLinkLimit), validateBody(resetPasswordSchema), resetPassword);
+  router.post("/email/verify", createEmailLinkLimiter(emailLinkLimit), validateBody(verifyEmailSchema), verifyEmail);
+  router.post(
+    "/email/resend",
+    authenticateAllowingPasswordChange,
+    createEmailResendLimiter(emailResendLimit),
+    resendVerification
+  );
+
+  // Two-step sign-in (issue #15). Wrong codes are limited per account.
+  const perChallenge = createMfaLimiter({ limit: mfaLimit, key: (req) => challengeFrom(req)?.userId ?? null });
+  const perUser = createMfaLimiter({ limit: mfaLimit, key: (req) => (req.user ? String(req.user._id) : null) });
+  router.post("/mfa/challenge", perChallenge, validateBody(mfaChallengeSchema), mfaChallenge);
+  router.get("/mfa", authenticateAllowingMfaSetup, mfaStatus);
+  router.post("/mfa/setup", authenticateAllowingMfaSetup, mfaSetup);
+  router.post("/mfa/enable", authenticateAllowingMfaSetup, perUser, validateBody(mfaCodeSchema), mfaEnable);
+  router.post("/mfa/disable", authenticate, perUser, validateBody(mfaDisableSchema), mfaDisable);
+  router.post("/mfa/recovery-codes", authenticate, perUser, validateBody(mfaCodeSchema), mfaRecoveryCodes);
 
   return router;
 };

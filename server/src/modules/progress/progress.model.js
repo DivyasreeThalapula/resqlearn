@@ -15,6 +15,10 @@ const learningProgressSchema = new mongoose.Schema(
     startedAt: { type: Date, default: Date.now },
     lastAccessedAt: { type: Date, default: Date.now },
     completedAt: { type: Date, default: null },
+    // When each lesson's completion last changed (lesson ID → time). Offline
+    // changes synced later are applied only if newer, so an old change never
+    // overwrites a newer one and a replayed change does nothing (issue #15).
+    lessonUpdatedAt: { type: Map, of: Date, default: () => new Map() },
   },
   { timestamps: true }
 );

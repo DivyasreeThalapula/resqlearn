@@ -1,4 +1,6 @@
 import { useCallback, useState } from 'react'
+import { RequiresConnection } from '../features/offline/RequiresConnection'
+import { useOffline } from '../features/offline/useOffline'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
@@ -17,6 +19,7 @@ const noAttempts = () => Promise.resolve([])
 const linkButton = 'inline-flex items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 ring-inset hover:bg-slate-50'
 
 export function QuizDetailPage() {
+  const { online } = useOffline()
   const { quizId } = useParams()
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -94,13 +97,14 @@ export function QuizDetailPage() {
               <li>After submitting you'll see the correct answers and explanations.</li>
             </ul>
             {startError && <Alert variant="error">{startError}</Alert>}
+            <RequiresConnection />
             <div className="flex flex-wrap items-center gap-3">
               {mine?.inProgressAttemptId ? (
                 <Link to={`/quiz-attempts/${mine.inProgressAttemptId}`} className="inline-flex items-center rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
                   Continue attempt
                 </Link>
               ) : mine?.remaining > 0 ? (
-                <Button onClick={start} isLoading={isStarting} loadingText="Starting…">
+                <Button onClick={start} isLoading={isStarting} loadingText="Starting…" disabled={!online}>
                   {mine.used > 0 ? 'Try again' : 'Start quiz'}
                 </Button>
               ) : (

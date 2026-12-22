@@ -8,6 +8,7 @@ import {
   updateModule,
 } from "./learningModule.service.js";
 import { createLesson, deleteLesson, findLesson, listLessons, reorderLessons, updateLesson } from "./lesson.service.js";
+import { getModuleProgress } from "../progress/progress.service.js";
 
 // ----- Modules -----
 
@@ -84,4 +85,24 @@ export const removeLesson = async (req, res) => {
 export const reorder = async (req, res) => {
   const ordered = await reorderLessons(req.module, req.body.lessonIds, req.user);
   res.status(200).json({ success: true, message: "Lesson order saved", lessons: ordered.map(toLessonSummary) });
+};
+
+/**
+ * Everything a learner needs to read a module offline, in one response:
+ * the module, every lesson with its text, and their progress. Images and
+ * videos stay links (they load only when online), which keeps the download
+ * small. Never cached by the browser or shared caches; the web app stores it
+ * per signed-in user (issue #15).
+ */
+export const offlineBundle = async (req, res) => {
+  const [lessons, progress] = await Promise.all([listLessons(req.module._id), getModuleProgress(req.user, req.module)]);
+  res.status(200).json({
+    success: true,
+    bundle: {
+      module: toPublicModule(req.module, req.user, { lessonCount: lessons.length }),
+      lessons: lessons.map(toPublicLesson),
+      progress,
+      savedAt: new Date().toISOString(),
+    },
+  });
 };

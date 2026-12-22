@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
+import { hkdfSync } from "node:crypto";
 import { z } from "zod";
 
 // Load server/.env (if present) regardless of the directory the process was
@@ -48,6 +49,25 @@ const envSchema = z.object({
     .enum(["true", "false"], { error: "must be true or false" })
     .default("false")
     .transform((value) => value === "true"),
+  // Email (see README "Email"). No provider is chosen yet (decision D8):
+  // mock = keep messages in memory (development and tests only);
+  // disabled = send nothing (the default in production until D8 is decided).
+  EMAIL_ADAPTER: z.enum(["mock", "disabled"]).optional(),
+  EMAIL_FROM: z.string().trim().min(3).max(200).default("ResQLearn <no-reply@resqlearn.invalid>"),
+  // Two-step sign-in: 32 random bytes, base64-encoded, used to encrypt
+  // authenticator secrets (AES-256-GCM). Required in production.
+  MFA_ENCRYPTION_KEY: z
+    .string()
+    .trim()
+    .refine((value) => Buffer.from(value, "base64").length === 32, "must be 32 bytes, base64-encoded")
+    .optional(),
+}).superRefine((data, ctx) => {
+  if (data.NODE_ENV === "production" && data.EMAIL_ADAPTER === "mock") {
+    ctx.addIssue({ code: "custom", path: ["EMAIL_ADAPTER"], message: "mock can't be used in production" });
+  }
+  if (data.NODE_ENV === "production" && !data.MFA_ENCRYPTION_KEY) {
+    ctx.addIssue({ code: "custom", path: ["MFA_ENCRYPTION_KEY"], message: "is required in production" });
+  }
 });
 
 // On Render, RENDER_EXTERNAL_URL is the service's public https://….onrender.com
@@ -78,6 +98,12 @@ const isProduction = env.NODE_ENV === "production";
 export const isCookieSecure = ({ isProduction: production, sameSite }) =>
   production || sameSite === "none";
 
+// Outside production, a missing MFA_ENCRYPTION_KEY is derived from JWT_SECRET
+// so local setups keep working; production always needs its own key.
+const mfaKey = env.MFA_ENCRYPTION_KEY
+  ? Buffer.from(env.MFA_ENCRYPTION_KEY, "base64")
+  : Buffer.from(hkdfSync("sha256", env.JWT_SECRET, "resqlearn", "mfa-secret-encryption", 32));
+
 const config = Object.freeze({
   nodeEnv: env.NODE_ENV,
   isProduction,
@@ -92,6 +118,14 @@ const config = Object.freeze({
     publicRegistration: env.PUBLIC_REGISTRATION,
     retentionDays: env.DEACTIVATED_ACCOUNT_RETENTION_DAYS,
     requireGuardianConsent: env.REQUIRE_GUARDIAN_CONSENT,
+  }),
+  email: Object.freeze({
+    adapter: env.EMAIL_ADAPTER ?? (isProduction ? "disabled" : "mock"),
+    from: env.EMAIL_FROM,
+  }),
+  mfa: Object.freeze({
+    encryptionKey: mfaKey,
+    keyIsDerived: !env.MFA_ENCRYPTION_KEY,
   }),
   rateLimits: Object.freeze({
     user: env.RATE_LIMIT_USER_PER_15MIN,

@@ -1,4 +1,5 @@
 import Institution from "../institutions/institution.model.js";
+import { languageFilter } from "../../config/languages.js";
 import { ROLES } from "../users/user.roles.js";
 import { deleteModuleProgress } from "../progress/progress.service.js";
 import ApiError from "../../utils/ApiError.js";
@@ -39,7 +40,7 @@ export const countLessons = async (moduleIds) => {
   return Object.fromEntries(groups.map(({ _id, count }) => [String(_id), count]));
 };
 
-export const listModules = async (user, { page, limit, search, category, difficulty, scope, status, institution }) => {
+export const listModules = async (user, { page, limit, search, category, difficulty, scope, status, institution, language }) => {
   // Extra filters can only narrow what the visibility filter already allows.
   const conditions = [moduleVisibilityFilter(user)];
   if (category) conditions.push({ category });
@@ -47,6 +48,7 @@ export const listModules = async (user, { page, limit, search, category, difficu
   if (scope) conditions.push({ scope });
   if (status !== "all") conditions.push({ status });
   if (institution) conditions.push({ institution });
+  if (language) conditions.push(languageFilter(language));
   if (search) conditions.push({ $or: [{ title: containsText(search) }, { description: containsText(search) }] });
 
   return paginate(LearningModule, { $and: conditions }, { page, limit, sort: { title: 1 } });

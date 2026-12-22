@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { DEFAULT_LANGUAGE, LANGUAGE_CODES } from "../../config/languages.js";
 import { isSafeImageUrl } from "../../utils/mediaUrls.js";
 import { governanceFields } from "../review/governance.schema.js";
 import { CATEGORIES, DIFFICULTIES, LIMITS, MODULE_STATUSES, SCOPES, titleKey } from "./learning.constants.js";
@@ -38,6 +39,9 @@ const learningModuleSchema = new mongoose.Schema(
       default: [],
       validate: { validator: (v) => v.length <= LIMITS.objectivesMax, message: "Too many learning objectives" },
     },
+    // The language the content is written in (issue #15). Content from before
+    // languages existed has no value and counts as English (config/languages.js).
+    language: { type: String, enum: LANGUAGE_CODES, default: DEFAULT_LANGUAGE },
     scope: { type: String, enum: Object.values(SCOPES), required: true },
     institution: { type: ObjectId, ref: "Institution", default: null },
     status: { type: String, enum: Object.values(MODULE_STATUSES), default: MODULE_STATUSES.DRAFT },
@@ -70,6 +74,9 @@ learningModuleSchema.pre("validate", function enforceOwnership() {
     this.invalidate("institution", "Institution modules must belong to an institution");
   }
 });
+
+// Catalogue filtering by language.
+learningModuleSchema.index({ language: 1, status: 1 });
 
 // One title per collection: unique among global modules (institution = null)
 // and unique within each institution.

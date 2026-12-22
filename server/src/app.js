@@ -91,6 +91,13 @@ const createApp = ({
   app.use("/api/audit-logs", createAuditLogRouter());
 
   // `rateLimits.api` (tests) sets both the per-user and the per-IP limit.
+  // API responses hold personal data: no browser, proxy or service worker may
+  // store them (issue #15). Routes that are safe to cache can override this.
+  app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
+
   app.use(
     "/api",
     createApiLimiter({
@@ -125,6 +132,10 @@ const createApp = ({
       loginLimit: rateLimits.login,
       registerLimit: rateLimits.register,
       passwordChangeLimit: rateLimits.passwordChange,
+      forgotPasswordLimit: rateLimits.forgotPassword,
+      emailLinkLimit: rateLimits.emailLink,
+      emailResendLimit: rateLimits.emailResend,
+      mfaLimit: rateLimits.mfa,
       ...(publicRegistration && { publicRegistration }),
     })
   );

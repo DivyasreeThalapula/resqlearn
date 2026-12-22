@@ -11,6 +11,9 @@ import { privacyApi } from '../features/privacy/api/privacyApi'
 import { formatDate } from '../features/institutions/constants'
 import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { PreferencesSection } from '../features/account/PreferencesSection'
+import { TwoStepSection } from '../features/account/TwoStepSection'
+import { useI18n } from '../i18n/useI18n'
 
 function Section({ title, description, children }) {
   return (
@@ -26,6 +29,7 @@ function Section({ title, description, children }) {
 export function ProfilePage() {
   useDocumentTitle('Your profile')
   const { user, revokeOtherSessions } = useAuth()
+  const { t } = useI18n()
   const [passwordNotice, setPasswordNotice] = useState('')
   const [sessionsNotice, setSessionsNotice] = useState('')
   const [isConfirmingSignOut, setIsConfirmingSignOut] = useState(false)
@@ -75,6 +79,16 @@ export function ProfilePage() {
           ))}
         </dl>
       </Section>
+
+      <Section title={t('settings.title')} description={t('settings.intro')}>
+        <PreferencesSection />
+      </Section>
+
+      {user.security?.mfaAvailable && (
+        <Section title={t('mfa.profileTitle')}>
+          <TwoStepSection />
+        </Section>
+      )}
 
       <Section title="Change password" description="You will stay signed in here and be signed out on all other devices.">
         {passwordNotice && (

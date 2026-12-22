@@ -19,10 +19,10 @@ function ModuleSection({ title, description, scope, query, page, onPageChange, i
   const load = useCallback(
     (signal) =>
       learningApi.list(
-        { scope, status: 'published', page, limit: PAGE_SIZE, search: query.search, category: query.category, difficulty: query.difficulty },
+        { scope, status: 'published', page, limit: PAGE_SIZE, search: query.search, category: query.category, difficulty: query.difficulty, language: query.language },
         signal,
       ),
-    [scope, page, query.search, query.category, query.difficulty],
+    [scope, page, query.search, query.category, query.difficulty, query.language],
   )
   const { data, error, isLoading } = useApiData(load)
   const modules = data?.modules ?? []

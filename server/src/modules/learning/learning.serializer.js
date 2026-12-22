@@ -1,4 +1,5 @@
 import { serializeGovernance } from "../review/review.service.js";
+import { DEFAULT_LANGUAGE } from "../../config/languages.js";
 import { canManageModule } from "./learning.access.js";
 
 const idOrNull = (value) => (value ? String(value._id ?? value) : null);
@@ -10,6 +11,7 @@ export const toPublicModule = (module, user, { lessonCount } = {}) => ({
   description: module.description,
   category: module.category,
   difficulty: module.difficulty,
+  language: module.language ?? DEFAULT_LANGUAGE,
   estimatedDuration: module.estimatedDuration,
   thumbnailUrl: module.thumbnailUrl ?? null,
   learningObjectives: [...(module.learningObjectives ?? [])],
