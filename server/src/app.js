@@ -30,6 +30,8 @@ import createUserRouter from "./modules/users/user.routes.js";
 import createAssignmentRouter from "./modules/assignments/assignment.routes.js";
 import createCertificateRouter from "./modules/certificates/certificate.routes.js";
 import createLearnerHomeRouter from "./modules/learner/learnerHome.routes.js";
+import { createPreparednessRouter } from "./modules/preparedness/preparedness.routes.js";
+
 
 // The production build of the web app (npm run build).
 export const DEFAULT_CLIENT_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../client/dist");
@@ -84,6 +86,7 @@ const createApp = ({
   app.use("/api/assignments", createAssignmentRouter());
   app.use("/api/certificates", createCertificateRouter());
   app.use("/api/learner", createLearnerHomeRouter());
+  app.use("/api/preparedness", createPreparednessRouter());
 
   // `rateLimits.api` (tests) sets both the per-user and the per-IP limit.
   app.use(
