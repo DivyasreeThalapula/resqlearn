@@ -9,15 +9,16 @@ import { learningApi } from '../features/learning/api/learningApi'
 import { CONTENT_TYPES, formatMinutes, labelOf } from '../features/learning/constants'
 import { CategoryBadge, DifficultyBadge, ModuleStatusBadge } from '../features/learning/components/LearningBadges'
 import { ModuleThumbnail } from '../features/learning/components/ModuleThumbnail'
-import { ProgressBar } from '../features/learning/components/ProgressBar'
+import { ProgressRing } from '../features/learning/components/ProgressBar'
+import { ButtonLink } from '../components/ui/Button'
+import { Card, CardHeader, IconTile } from '../components/ui/Card'
+import { Icon } from '../components/ui/Icon'
+import { PageHeader } from '../components/ui/PageHeader'
 import { ModuleQuizzes } from '../features/quizzes/components/ModuleQuizzes'
 import { SourceReferencesList } from '../features/review/components/SourceReferencesList'
 import { ModuleSimulations } from '../features/simulations/components/ModuleSimulations'
 import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
-
-const primaryLink =
-  'inline-flex items-center justify-center rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700'
 
 export function ModulePage() {
   const { moduleId } = useParams()
@@ -40,7 +41,7 @@ export function ModulePage() {
     return (
       <div className="space-y-4">
         <Alert variant="error">{error?.message ?? 'This module is not available.'}</Alert>
-        <Link to="/learn" className="text-sm font-semibold text-brand-600">← All modules</Link>
+        <ButtonLink to="/learn" variant="secondary" icon="arrowLeft">All modules</ButtonLink>
       </div>
     )
   }
@@ -50,94 +51,129 @@ export function ModulePage() {
   const resumeId = progress?.lastAccessedLesson ?? firstLesson?.id
   const started = Boolean(progress?.lastAccessedLesson)
 
+  const totalLessons = progress?.totalLessons ?? lessons?.length ?? 0
+  const done = progress?.completionPercentage === 100
+
   return (
     <div className="space-y-6">
-      <Link to="/learn" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
-        ← All modules
-      </Link>
-
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <ModuleThumbnail module={module} className="h-44 sm:h-56" />
-        <div className="space-y-5 p-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <CategoryBadge category={module.category} />
-            <DifficultyBadge difficulty={module.difficulty} />
-            {module.status === 'draft' && <ModuleStatusBadge status="draft" />}
-            <span className="text-sm text-slate-500">
-              {module.scope === 'global' ? 'Global module' : 'Institution module'} · {formatMinutes(module.estimatedDuration)}
-            </span>
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">{module.title}</h1>
-          <p className="max-w-3xl whitespace-pre-line text-slate-700">{module.description}</p>
-
-          {module.learningObjectives.length > 0 && (
-            <div>
-              <h2 className="text-sm font-semibold tracking-wide text-slate-900 uppercase">You will learn to</h2>
-              <ul className="mt-2 space-y-1.5">
-                {module.learningObjectives.map((objective) => (
-                  <li key={objective} className="flex gap-2 text-slate-700">
-                    <span className="text-emerald-600" aria-hidden="true">✓</span>
-                    {objective}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {isLearner && progress && (
-            <div className="max-w-md">
-              <ProgressBar value={progress.completionPercentage} label={`${progress.completedCount} of ${progress.totalLessons} lessons completed`} />
-            </div>
-          )}
-
-          <div className="flex flex-wrap gap-3">
-            {isLearner && module.status === 'published' && <SaveOfflineButton moduleId={module.id} />}
-            {resumeId && (
-              <Link to={`/learn/${module.id}/lessons/${resumeId}`} className={primaryLink}>
-                {started ? 'Continue learning' : 'Start module'}
-              </Link>
-            )}
-            {module.canManage && (
-              <Link
-                to={`/manage/modules/${module.id}`}
-                className="inline-flex items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 ring-inset hover:bg-slate-50"
-              >
-                Edit module
-              </Link>
-            )}
-          </div>
+      <PageHeader back={{ to: '/learn', label: 'All modules' }} title={module.title}>
+        <div className="flex flex-wrap items-center gap-2">
+          <CategoryBadge category={module.category} />
+          <DifficultyBadge difficulty={module.difficulty} />
+          {module.status === 'draft' && <ModuleStatusBadge status="draft" />}
+          <span className="inline-flex items-center gap-1 text-sm font-semibold text-slate-600">
+            <Icon name="globe" className="size-4" />
+            {module.scope === 'global' ? 'Global module' : 'Institution module'}
+          </span>
+          <span className="inline-flex items-center gap-1 text-sm font-semibold text-slate-600">
+            <Icon name="clock" className="size-4" />
+            {formatMinutes(module.estimatedDuration)}
+          </span>
         </div>
-      </section>
+      </PageHeader>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="lesson-list">
-        <h2 id="lesson-list" className="text-lg font-semibold text-slate-900">
-          Lessons
-        </h2>
-        {lessons?.length === 0 && <p className="mt-2 text-sm text-slate-600">This module has no lessons yet.</p>}
-        <ol className="mt-4 divide-y divide-slate-100">
-          {(lessons ?? []).map((lesson, index) => (
-            <li key={lesson.id}>
-              <Link to={`/learn/${module.id}/lessons/${lesson.id}`} className="flex items-center gap-4 rounded-lg px-2 py-3 hover:bg-slate-50">
-                <span
-                  className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-                    completed.has(lesson.id) ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-50 text-brand-700'
-                  }`}
-                  aria-hidden="true"
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <section className="min-w-0 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm">
+          <ModuleThumbnail module={module} className="h-40 sm:h-52" />
+          <div className="space-y-6 p-6 sm:p-7">
+            <p className="max-w-3xl text-[1.05rem] leading-relaxed whitespace-pre-line text-slate-700">{module.description}</p>
+            {module.learningObjectives.length > 0 && (
+              <div className="rounded-2xl bg-brand-50/70 p-5 ring-1 ring-brand-100">
+                <h2 className="flex items-center gap-2 text-sm font-extrabold tracking-wide text-brand-800 uppercase">
+                  <Icon name="target" className="size-4.5" />
+                  You will learn to
+                </h2>
+                <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                  {module.learningObjectives.map((objective) => (
+                    <li key={objective} className="flex gap-2.5 font-semibold text-slate-800">
+                      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                        <Icon name="check" className="size-3.5" strokeWidth={3} />
+                      </span>
+                      {objective}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm">
+            {isLearner && progress ? (
+              <div className="flex items-center gap-4">
+                <ProgressRing value={progress.completionPercentage} size={72} label="Module progress" />
+                <div>
+                  <p className="font-extrabold text-slate-900">{done ? 'Module complete!' : started ? 'Keep going!' : 'Ready to start?'}</p>
+                  <p className="text-sm text-slate-600">
+                    {progress.completedCount} of {totalLessons} lessons completed
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <IconTile name="list" />
+                <p className="font-extrabold text-slate-900">
+                  {totalLessons} {totalLessons === 1 ? 'lesson' : 'lessons'}
+                </p>
+              </div>
+            )}
+            <div className="mt-5 flex flex-col gap-2.5">
+              {resumeId && (
+                <ButtonLink to={`/learn/${module.id}/lessons/${resumeId}`} size="lg" iconRight="arrowRight" className="w-full">
+                  {done ? 'Review lessons' : started ? 'Continue learning' : 'Start module'}
+                </ButtonLink>
+              )}
+              {isLearner && module.status === 'published' && <SaveOfflineButton moduleId={module.id} />}
+              {module.canManage && (
+                <ButtonLink to={`/manage/modules/${module.id}`} variant="secondary" icon="pencil" className="w-full">
+                  Edit module
+                </ButtonLink>
+              )}
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <Card as="section" aria-labelledby="lesson-list">
+        <CardHeader id="lesson-list" title="Lessons" icon="list" description="Work through them in order, at your own pace." />
+        {lessons?.length === 0 && <p className="mt-4 text-sm text-slate-600">This module has no lessons yet.</p>}
+        <ol className="relative mt-5 space-y-1">
+          {(lessons ?? []).map((lesson, index) => {
+            const isDone = completed.has(lesson.id)
+            const isCurrent = !isDone && lesson.id === resumeId && started
+            return (
+              <li key={lesson.id} className="relative">
+                {index < (lessons?.length ?? 0) - 1 && (
+                  <span className={`absolute top-12 left-[1.6rem] h-[calc(100%-2.25rem)] w-0.5 ${isDone ? 'bg-emerald-200' : 'bg-slate-200'}`} aria-hidden="true" />
+                )}
+                <Link
+                  to={`/learn/${module.id}/lessons/${lesson.id}`}
+                  className={`group relative flex items-center gap-4 rounded-2xl p-2.5 transition-colors ${isCurrent ? 'bg-brand-50' : 'hover:bg-slate-50'}`}
                 >
-                  {completed.has(lesson.id) ? '✓' : index + 1}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium text-slate-900">{lesson.title}</span>
-                  <span className="block text-xs text-slate-500">
-                    {labelOf(CONTENT_TYPES, lesson.contentType)} · {formatMinutes(lesson.estimatedDuration)}
-                    {completed.has(lesson.id) && <span className="sr-only"> · completed</span>}
+                  <span
+                    className={`flex size-11 shrink-0 items-center justify-center rounded-full text-sm font-black ring-4 ring-white ${
+                      isDone ? 'bg-emerald-500 text-white' : isCurrent ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {isDone ? <Icon name="check" className="size-5" strokeWidth={3} /> : index + 1}
                   </span>
-                </span>
-              </Link>
-            </li>
-          ))}
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-extrabold text-slate-900 group-hover:text-brand-700">{lesson.title}</span>
+                    <span className="block text-xs font-semibold text-slate-500">
+                      {labelOf(CONTENT_TYPES, lesson.contentType)} · {formatMinutes(lesson.estimatedDuration)}
+                      {isDone && <span className="sr-only"> · completed</span>}
+                    </span>
+                  </span>
+                  {isCurrent && <span className="hidden text-xs font-extrabold text-brand-700 sm:inline">Up next</span>}
+                  <Icon name="chevronRight" className="size-5 text-slate-400 group-hover:text-brand-600" />
+                </Link>
+              </li>
+            )
+          })}
         </ol>
-      </section>
+      </Card>
       <ModuleQuizzes moduleId={module.id} />
       <ModuleSimulations moduleId={module.id} />
       <SourceReferencesList references={module.sourceReferences} />

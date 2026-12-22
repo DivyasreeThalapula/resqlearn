@@ -195,10 +195,10 @@ export function ScenarioManager({
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="scenario-editor-heading">
+    <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="scenario-editor-heading">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 id="scenario-editor-heading" className="text-lg font-semibold text-slate-900">
+          <h2 id="scenario-editor-heading" className="text-lg font-extrabold text-slate-900">
             Scenario scenes ({activeScenes.length}/{L.scenesMax})
           </h2>
           <p className="text-sm text-slate-600">

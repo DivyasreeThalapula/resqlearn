@@ -65,7 +65,7 @@ export function TwoStepSection() {
       {user.security?.mfaRequired && <p className="text-sm text-slate-500">{t('mfa.requiredNote')}</p>}
       <div className="flex flex-wrap gap-3">
         {!enabled && (
-          <Link to="/mfa/setup" className="inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700">
+          <Link to="/mfa/setup" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-700">
             {t('mfa.turnOn')}
           </Link>
         )}

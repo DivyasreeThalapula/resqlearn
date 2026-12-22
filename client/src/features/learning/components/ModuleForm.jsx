@@ -115,7 +115,7 @@ export function ModuleForm({ module, chooseAudience = false, onSubmit, onCancel,
       <div className="grid gap-4 sm:grid-cols-3">
         <Select
           label="Disaster category"
-          options={[{ value: '', label: 'Choose…' }, ...CATEGORIES.map((c) => ({ value: c.value, label: `${c.icon} ${c.label}` }))]}
+          options={[{ value: '', label: 'Choose…' }, ...CATEGORIES.map((c) => ({ value: c.value, label: c.label }))]}
           {...field('category')}
         />
         <Select label="Difficulty" options={[{ value: '', label: 'Choose…' }, ...DIFFICULTIES]} {...field('difficulty')} />

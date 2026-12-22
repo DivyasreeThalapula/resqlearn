@@ -7,7 +7,7 @@ export function LoginPage() {
   useDocumentTitle(t('login.pageTitle'))
   return (
     <>
-      <h2 className="text-2xl font-bold tracking-tight text-slate-900">{t('login.heading')}</h2>
+      <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">{t('login.heading')}</h2>
       <p className="mt-2 mb-8 text-sm text-slate-600">{t('login.intro')}</p>
       <LoginForm />
     </>

@@ -69,9 +69,9 @@ export function LessonManager({ moduleId, lessons, isPublished, onLessonsChanged
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="lessons-heading">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm" aria-labelledby="lessons-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="lessons-heading" className="text-lg font-semibold text-slate-900">
+        <h2 id="lessons-heading" className="text-lg font-extrabold text-slate-900">
           Lessons <span className="text-slate-400">({lessons.length})</span>
         </h2>
         <Button onClick={() => setDialog({ type: 'add' })}>Add lesson</Button>

@@ -15,7 +15,7 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const newLink =
-  'inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-700'
 
 export function ManageSimulationsPage() {
   useDocumentTitle('Manage simulations')
@@ -43,10 +43,10 @@ export function ManageSimulationsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold tracking-wide text-alert-600 uppercase">
+          <p className="text-xs font-extrabold tracking-[0.12em] text-alert-700 uppercase">
             {isSuper ? 'Super admin' : 'Institution admin'}
           </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Simulations</h1>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">Simulations</h1>
           <p className="mt-1 text-sm text-slate-600">
             Simulations belong to a learning module and reach the same learners as that module.
           </p>
@@ -101,9 +101,9 @@ export function ManageSimulationsPage() {
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-sm">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <thead className="bg-slate-50/80 text-left text-xs font-extrabold tracking-wide text-slate-600 uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3">Simulation</th>
                 <th scope="col" className="hidden px-4 py-3 md:table-cell">Module</th>

@@ -3,7 +3,10 @@ import { RequiresConnection } from '../features/offline/RequiresConnection'
 import { useOffline } from '../features/offline/useOffline'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert } from '../components/ui/Alert'
-import { Button } from '../components/ui/Button'
+import { Button, ButtonLink } from '../components/ui/Button'
+import { CardHeader } from '../components/ui/Card'
+import { Icon } from '../components/ui/Icon'
+import { PageHeader } from '../components/ui/PageHeader'
 import { FullPageLoader } from '../components/ui/FullPageLoader'
 import { ROLES } from '../constants/roles'
 import { useAuth } from '../features/auth/useAuth'
@@ -16,7 +19,6 @@ import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const noAttempts = () => Promise.resolve([])
-const linkButton = 'inline-flex items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 ring-inset hover:bg-slate-50'
 
 export function QuizDetailPage() {
   const { online } = useOffline()
@@ -39,7 +41,7 @@ export function QuizDetailPage() {
     return (
       <div className="space-y-4">
         <Alert variant="error">{error?.message ?? 'This quiz is not available.'}</Alert>
-        <Link to="/quizzes" className="text-sm font-semibold text-brand-600">← All quizzes</Link>
+        <ButtonLink to="/quizzes" variant="secondary" icon="arrowLeft">All quizzes</ButtonLink>
       </div>
     )
   }
@@ -58,79 +60,90 @@ export function QuizDetailPage() {
   }
 
   const facts = [
-    ['Questions', quiz.questionCount],
-    ['Total marks', quiz.totalMarks],
-    ['Time limit', quiz.timeLimitMinutes ? formatMinutes(quiz.timeLimitMinutes) : 'No limit'],
-    ['Pass mark', `${quiz.passingScore}%`],
-    ['Attempts allowed', quiz.maxAttempts],
+    ['Questions', quiz.questionCount, 'list'],
+    ['Total marks', quiz.totalMarks, 'star'],
+    ['Time limit', quiz.timeLimitMinutes ? formatMinutes(quiz.timeLimitMinutes) : 'No limit', 'clock'],
+    ['Pass mark', `${quiz.passingScore}%`, 'target'],
+    ['Attempts allowed', quiz.maxAttempts, 'refresh'],
   ]
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Link to="/quizzes" className="text-sm font-semibold text-brand-600 hover:text-brand-700">← All quizzes</Link>
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <p className="text-sm text-slate-500">
-          <Link to={`/learn/${quiz.learningModule}`} className="hover:underline">{quiz.moduleTitle ?? 'Learning module'}</Link>
+      <PageHeader back={{ to: '/quizzes', label: 'All quizzes' }} title={quiz.title} icon="quiz">
+        <p className="text-sm font-semibold text-slate-600">
+          From{' '}
+          <Link to={`/learn/${quiz.learningModule}`} className="font-bold text-brand-700 hover:underline">
+            {quiz.moduleTitle ?? 'Learning module'}
+          </Link>
           {quiz.status === 'draft' && ' · Draft'}
         </p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">{quiz.title}</h1>
-        {quiz.description && <p className="mt-3 whitespace-pre-line text-slate-700">{quiz.description}</p>}
+      </PageHeader>
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-7">
+        {quiz.description && <p className="text-[1.05rem] whitespace-pre-line text-slate-700">{quiz.description}</p>}
 
-        <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-5">
-          {facts.map(([label, value]) => (
-            <div key={label} className="rounded-xl bg-slate-50 p-3">
-              <dt className="text-xs font-medium text-slate-500">{label}</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900">{value}</dd>
+        <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {facts.map(([label, value, icon]) => (
+            <div key={label} className="rounded-2xl bg-slate-50 p-3.5 ring-1 ring-slate-200/70">
+              <dt className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                <Icon name={icon} className="size-3.5" />
+                {label}
+              </dt>
+              <dd className="mt-1 text-lg font-black text-slate-900">{value ?? '∞'}</dd>
             </div>
           ))}
         </dl>
 
         {isLearner && (
           <div className="mt-6 space-y-3">
-            <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
-              <li>Each question has one correct answer. Your answers are saved as you go.</li>
-              {quiz.timeLimitMinutes ? (
-                <li>The timer starts when you begin. When time runs out, the answers you saved are submitted automatically.</li>
-              ) : (
-                <li>There is no time limit.</li>
-              )}
-              <li>After submitting you'll see the correct answers and explanations.</li>
+            <ul className="space-y-2 rounded-2xl bg-brand-50/60 p-4 text-sm font-semibold text-slate-700 ring-1 ring-brand-100">
+              {[
+                'Each question has one correct answer. Your answers are saved as you go.',
+                quiz.timeLimitMinutes
+                  ? 'The timer starts when you begin. When time runs out, the answers you saved are submitted automatically.'
+                  : 'There is no time limit.',
+                "After submitting you'll see the correct answers and explanations.",
+              ].map((rule) => (
+                <li key={rule} className="flex gap-2.5">
+                  <Icon name="checkCircle" className="mt-0.5 size-4.5 text-brand-600" />
+                  {rule}
+                </li>
+              ))}
             </ul>
             {startError && <Alert variant="error">{startError}</Alert>}
             <RequiresConnection />
             <div className="flex flex-wrap items-center gap-3">
               {mine?.inProgressAttemptId ? (
-                <Link to={`/quiz-attempts/${mine.inProgressAttemptId}`} className="inline-flex items-center rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
+                <ButtonLink to={`/quiz-attempts/${mine.inProgressAttemptId}`} size="lg" icon="play">
                   Continue attempt
-                </Link>
+                </ButtonLink>
               ) : mine?.remaining > 0 ? (
-                <Button onClick={start} isLoading={isStarting} loadingText="Starting…" disabled={!online}>
+                <Button size="lg" icon="play" onClick={start} isLoading={isStarting} loadingText="Starting…" disabled={!online}>
                   {mine.used > 0 ? 'Try again' : 'Start quiz'}
                 </Button>
               ) : (
                 <p className="text-sm font-medium text-slate-700">You've used all your attempts for this quiz.</p>
               )}
-              <span className="text-sm text-slate-500">{mine?.remaining ?? quiz.maxAttempts} of {quiz.maxAttempts} attempts left</span>
+              <span className="text-sm font-semibold text-slate-500">{mine?.remaining ?? quiz.maxAttempts} of {quiz.maxAttempts} attempts left</span>
             </div>
           </div>
         )}
 
         {isAdmin && (
           <div className="mt-6 flex flex-wrap gap-3">
-            {quiz.canManage && <Link to={`/manage/quizzes/${quiz.id}`} className={linkButton}>Edit quiz</Link>}
-            <Link to={`/manage/quizzes/${quiz.id}/results`} className={linkButton}>View results</Link>
+            {quiz.canManage && <ButtonLink to={`/manage/quizzes/${quiz.id}`} variant="secondary" icon="pencil">Edit quiz</ButtonLink>}
+            <ButtonLink to={`/manage/quizzes/${quiz.id}/results`} variant="secondary" icon="chart">View results</ButtonLink>
           </div>
         )}
       </section>
 
       {isLearner && attempts?.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="my-attempts">
-          <h2 id="my-attempts" className="text-lg font-semibold text-slate-900">Your attempts</h2>
+        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm" aria-labelledby="my-attempts">
+          <CardHeader id="my-attempts" title="Your attempts" icon="history" />
           <ul className="mt-3 divide-y divide-slate-100">
             {attempts.map((attempt) => (
               <li key={attempt.id}>
-                <Link to={`/quiz-attempts/${attempt.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-3 hover:bg-slate-50">
-                  <span className="text-sm text-slate-700">
+                <Link to={`/quiz-attempts/${attempt.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-3 py-3 hover:bg-slate-50">
+                  <span className="text-sm font-semibold text-slate-700">
                     Attempt {attempt.attemptNumber} · {formatDateTime(attempt.submittedAt ?? attempt.startedAt)}
                   </span>
                   <span className="flex items-center gap-2 text-sm">

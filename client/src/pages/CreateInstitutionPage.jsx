@@ -21,12 +21,12 @@ export function CreateInstitutionPage() {
         <Link to="/dashboard" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
           ← Institutions
         </Link>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">New institution</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">New institution</h1>
         <p className="mt-1 text-sm text-slate-600">
           Add a school or college and, optionally, its first administrator. Both are saved together or not at all.
         </p>
       </div>
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
         <InstitutionForm mode="create" onSubmit={handleCreate} onCancel={() => navigate('/dashboard')} submitLabel="Create institution" />
       </section>
     </div>

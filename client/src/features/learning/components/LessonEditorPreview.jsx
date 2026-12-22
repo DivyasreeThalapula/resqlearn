@@ -37,7 +37,7 @@ export function LessonEditorPreview({ lesson, onImageChange }) {
           />
         </div>
       ) : (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
           <LessonContent lesson={lesson} />
         </div>
       )}

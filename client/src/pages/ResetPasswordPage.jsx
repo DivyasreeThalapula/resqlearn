@@ -47,7 +47,7 @@ export function ResetPasswordPage() {
 
   return (
     <>
-      <h2 className="text-2xl font-bold tracking-tight text-slate-900">{t('resetPassword.heading')}</h2>
+      <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">{t('resetPassword.heading')}</h2>
       <p className="mt-2 mb-8 text-sm text-slate-600">{t('resetPassword.intro')}</p>
       {!token ? (
         <Alert variant="error">{t('resetPassword.missingToken')}</Alert>

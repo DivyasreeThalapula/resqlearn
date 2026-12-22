@@ -38,10 +38,18 @@ export function SaveOfflineButton({ moduleId }) {
 
   return (
     <div>
-      <Button variant="secondary" onClick={toggle} isLoading={busy} loadingText={t('offline.savingModule')} disabled={!saved && !online}>
-        {saved ? `✓ ${t('offline.savedModule')} · ${t('offline.removeModule')}` : t('offline.saveModule')}
+      <Button
+        variant={saved ? 'soft' : 'secondary'}
+        icon={saved ? 'check' : 'download'}
+        onClick={toggle}
+        isLoading={busy}
+        loadingText={t('offline.savingModule')}
+        disabled={!saved && !online}
+        className="w-full whitespace-normal"
+      >
+        {saved ? `${t('offline.savedModule')} · ${t('offline.removeModule')}` : t('offline.saveModule')}
       </Button>
-      {saved && <p className="mt-1 text-xs text-slate-500">{t('offline.savedHint')}</p>}
+      {saved && <p className="mt-1.5 text-xs text-slate-500">{t('offline.savedHint')}</p>}
       {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
     </div>
   )

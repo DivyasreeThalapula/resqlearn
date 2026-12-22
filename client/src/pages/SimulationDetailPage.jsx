@@ -3,7 +3,10 @@ import { RequiresConnection } from '../features/offline/RequiresConnection'
 import { useOffline } from '../features/offline/useOffline'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert } from '../components/ui/Alert'
-import { Button } from '../components/ui/Button'
+import { Button, ButtonLink } from '../components/ui/Button'
+import { CardHeader } from '../components/ui/Card'
+import { Icon } from '../components/ui/Icon'
+import { PageHeader } from '../components/ui/PageHeader'
 import { FullPageLoader } from '../components/ui/FullPageLoader'
 import { ROLES } from '../constants/roles'
 import { useAuth } from '../features/auth/useAuth'
@@ -60,56 +63,70 @@ export function SimulationDetailPage() {
   }
 
   const facts = [
-    ['Scenes', simulation.sceneCount],
-    ['Runs allowed', simulation.maxRuns],
-    ['Audience', simulation.scope === 'global' ? 'Global' : 'Institution'],
-    ...(mine ? [['Runs remaining', `${mine.remaining} of ${simulation.maxRuns}`]] : []),
+    ['Scenes', simulation.sceneCount, 'layers'],
+    ['Runs allowed', simulation.maxRuns, 'refresh'],
+    ['Audience', simulation.scope === 'global' ? 'Global' : 'Institution', 'globe'],
+    ...(mine ? [['Runs remaining', `${mine.remaining} of ${simulation.maxRuns}`, 'flag']] : []),
   ]
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Link to="/simulations" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
-        ← All simulations
-      </Link>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <p className="text-sm text-slate-500">
-          <Link to={`/learn/${simulation.learningModule}`} className="hover:underline">
+      <PageHeader back={{ to: '/simulations', label: 'All simulations' }} title={simulation.title} icon="compass">
+        <p className="text-sm font-semibold text-slate-600">
+          From{' '}
+          <Link to={`/learn/${simulation.learningModule}`} className="font-bold text-brand-700 hover:underline">
             {simulation.moduleTitle ?? 'Learning module'}
           </Link>
           {simulation.status === 'draft' && ' · Draft'}
         </p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">{simulation.title}</h1>
-        {simulation.description && <p className="mt-3 whitespace-pre-line text-slate-700">{simulation.description}</p>}
+      </PageHeader>
 
-        <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {facts.map(([label, value]) => (
-            <div key={label} className="rounded-xl bg-slate-50 p-3">
-              <dt className="text-xs font-medium text-slate-500">{label}</dt>
-              <dd className="mt-1 text-lg font-semibold text-slate-900">{value}</dd>
+      <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm">
+        <div className="relative h-20 overflow-hidden bg-sky-50" aria-hidden="true">
+          <span className="absolute -top-12 right-10 size-36 rounded-full bg-sky-100" />
+          <span className="absolute top-6 left-1/3 size-2 rounded-full bg-alert-300" />
+          <svg viewBox="0 0 200 40" className="absolute inset-x-0 bottom-0 h-12 w-full" preserveAspectRatio="none">
+            <path d="M0 24c30-12 60-14 100-4s70 10 100-2v22H0z" className="fill-sky-200/80" />
+          </svg>
+        </div>
+        <div className="p-6 sm:p-7">
+        {simulation.description && <p className="text-[1.05rem] whitespace-pre-line text-slate-700">{simulation.description}</p>}
+
+        <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {facts.map(([label, value, icon]) => (
+            <div key={label} className="rounded-2xl bg-slate-50 p-3.5 ring-1 ring-slate-200/70">
+              <dt className="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                <Icon name={icon} className="size-3.5" />
+                {label}
+              </dt>
+              <dd className="mt-1 text-lg font-black text-slate-900">{value}</dd>
             </div>
           ))}
         </dl>
 
         {isLearner && (
           <div className="mt-6 space-y-3">
-            <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
-              <li>You will make one decision at a time and see immediate feedback after each choice.</li>
-              <li>Your progress is saved after every step, so you can resume an unfinished run anytime.</li>
-              <li>At the end of the scenario, you will receive a safety outcome, score, and full debrief.</li>
+            <ul className="space-y-2 rounded-2xl bg-sky-50/70 p-4 text-sm font-semibold text-slate-700 ring-1 ring-sky-100">
+              {[
+                'You will make one decision at a time and see immediate feedback after each choice.',
+                'Your progress is saved after every step, so you can resume an unfinished run anytime.',
+                'At the end of the scenario, you will receive a safety outcome, score, and full debrief.',
+              ].map((rule) => (
+                <li key={rule} className="flex gap-2.5">
+                  <Icon name="checkCircle" className="mt-0.5 size-4.5 text-sky-600" />
+                  {rule}
+                </li>
+              ))}
             </ul>
             {startError && <Alert variant="error">{startError}</Alert>}
             <RequiresConnection />
             <div className="flex flex-wrap items-center gap-3">
               {mine?.inProgressRunId ? (
-                <Link
-                  to={`/simulation-runs/${mine.inProgressRunId}`}
-                  className="inline-flex items-center rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
-                >
+                <ButtonLink to={`/simulation-runs/${mine.inProgressRunId}`} size="lg" icon="play">
                   Continue run
-                </Link>
+                </ButtonLink>
               ) : mine?.remaining > 0 ? (
-                <Button onClick={start} isLoading={isStarting} loadingText="Starting…" disabled={!online}>
+                <Button size="lg" icon="play" onClick={start} isLoading={isStarting} loadingText="Starting…" disabled={!online}>
                   {mine.used > 0 ? 'Start new run' : 'Start simulation'}
                 </Button>
               ) : (
@@ -120,18 +137,17 @@ export function SimulationDetailPage() {
             </div>
           </div>
         )}
+        </div>
       </section>
 
       {isLearner && runs?.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="previous-runs-heading">
-          <h2 id="previous-runs-heading" className="text-lg font-semibold text-slate-900">
-            Your previous runs
-          </h2>
+        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm" aria-labelledby="previous-runs-heading">
+          <CardHeader id="previous-runs-heading" title="Your previous runs" icon="history" iconTone="sky" />
           <ul className="mt-4 divide-y divide-slate-100">
             {runs.map((run) => (
               <li key={run.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <p className="font-medium text-slate-900">Run #{run.runNumber}</p>
+                  <p className="font-extrabold text-slate-900">Run #{run.runNumber}</p>
                   <p className="text-xs text-slate-500">
                     {run.stepCount} {run.stepCount === 1 ? 'step' : 'steps'} · {formatDateTime(run.completedAt ?? run.startedAt)}
                   </p>
@@ -149,7 +165,7 @@ export function SimulationDetailPage() {
                   )}
                   <Link
                     to={`/simulation-runs/${run.id}`}
-                    className="text-sm font-semibold text-brand-600 hover:text-brand-700"
+                    className="inline-flex min-h-9 items-center rounded-lg px-2 text-sm font-extrabold text-brand-700 hover:bg-brand-50"
                   >
                     {run.status === 'in_progress' ? 'Resume →' : 'View debrief →'}
                   </Link>

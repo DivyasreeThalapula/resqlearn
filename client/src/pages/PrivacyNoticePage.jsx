@@ -17,7 +17,7 @@ export function PrivacyNoticePage() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">
-        <h1 className="mb-6 text-2xl font-bold tracking-tight text-slate-900">Privacy notice</h1>
+        <h1 className="mb-6 text-2xl font-extrabold tracking-tight text-slate-900">Privacy notice</h1>
         <PrivacyNoticeContent />
       </main>
       <SiteFooter />

@@ -16,7 +16,7 @@ export function ProtectedRoute({ roles }) {
   const { status, user, retrySession } = useAuth()
   const location = useLocation()
 
-  if (status === 'loading') return <FullPageLoader label="Checking your session…" />
+  if (status === 'loading') return <FullPageLoader label="Checking your session…" fullscreen />
   if (status === 'error') return <SessionErrorScreen onRetry={retrySession} />
 
   // Started without a connection: only the saved modules (/offline/...) open.

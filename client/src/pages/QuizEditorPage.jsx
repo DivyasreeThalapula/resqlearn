@@ -13,7 +13,7 @@ import { ReviewPanel } from '../features/review/components/ReviewPanel'
 import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
-const linkButton = 'inline-flex items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 ring-inset hover:bg-slate-50'
+const linkButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-slate-800 shadow-xs ring-1 ring-slate-300 ring-inset transition-colors hover:bg-slate-50'
 
 function NewQuiz() {
   useDocumentTitle('New quiz')
@@ -27,9 +27,9 @@ function NewQuiz() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <Link to="/manage/quizzes" className="text-sm font-semibold text-brand-600 hover:text-brand-700">← Quizzes</Link>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">New quiz</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">New quiz</h1>
       </div>
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
         <QuizForm defaultModuleId={searchParams.get('module') ?? ''} onSubmit={create} onCancel={() => navigate('/manage/quizzes')} submitLabel="Create quiz" />
       </section>
     </div>
@@ -72,7 +72,7 @@ function EditQuiz({ quizId }) {
       <Link to="/manage/quizzes" className="text-sm font-semibold text-brand-600 hover:text-brand-700">← Quizzes</Link>
       {notice && <Alert variant="success">{notice}</Alert>}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -80,7 +80,7 @@ function EditQuiz({ quizId }) {
               <ScopeBadge scope={quiz.scope} />
               {quiz.isLocked && <span className="text-xs font-medium text-slate-500">🔒 Locked (has attempts)</span>}
             </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">{quiz.title}</h1>
+            <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">{quiz.title}</h1>
             <p className="mt-1 text-sm text-slate-600">
               Module: <Link to={`/learn/${quiz.learningModule}`} className="text-brand-700 hover:underline">{quiz.moduleTitle}</Link> · pass at {quiz.passingScore}% · {quiz.maxAttempts} attempts ·{' '}
               {quiz.timeLimitMinutes ? formatMinutes(quiz.timeLimitMinutes) : 'no time limit'}

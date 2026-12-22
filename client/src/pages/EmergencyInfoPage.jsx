@@ -22,8 +22,8 @@ export function EmergencyInfoPage() {
     <div className="mx-auto max-w-4xl space-y-6 print:max-w-none print:space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold tracking-wide text-alert-600 uppercase">Preparedness</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Emergency Information</h1>
+          <p className="text-xs font-extrabold tracking-[0.12em] text-alert-700 uppercase">Preparedness</p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">Emergency Information</h1>
           <p className="mt-1 text-sm text-slate-600">
             Last reviewed:{' '}
             {data?.lastReviewedAt ? new Date(data.lastReviewedAt).toLocaleDateString() : 'Not reviewed yet'}
@@ -42,8 +42,8 @@ export function EmergencyInfoPage() {
         </Alert>
       )}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm print:break-inside-avoid">
-        <h2 className="text-lg font-semibold text-slate-900">Emergency Contacts</h2>
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm print:break-inside-avoid">
+        <h2 className="text-lg font-extrabold text-slate-900">Emergency Contacts</h2>
         {data?.contacts?.length ? (
           <ul className="mt-3 divide-y divide-slate-100">
             {data.contacts.map((c) => (
@@ -61,8 +61,8 @@ export function EmergencyInfoPage() {
         )}
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm print:break-inside-avoid">
-        <h2 className="text-lg font-semibold text-slate-900">Assembly Points</h2>
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm print:break-inside-avoid">
+        <h2 className="text-lg font-extrabold text-slate-900">Assembly Points</h2>
         {data?.assemblyPoints?.length ? (
           <ul className="mt-3 space-y-2 text-sm">
             {data.assemblyPoints.map((p) => (
@@ -79,8 +79,8 @@ export function EmergencyInfoPage() {
       </section>
 
       {data?.evacuationMapUrl && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm print:break-inside-avoid">
-          <h2 className="text-lg font-semibold text-slate-900">Evacuation Map</h2>
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm print:break-inside-avoid">
+          <h2 className="text-lg font-extrabold text-slate-900">Evacuation Map</h2>
           <img
             src={data.evacuationMapUrl}
             alt={data.evacuationMapAlt || 'Evacuation map'}

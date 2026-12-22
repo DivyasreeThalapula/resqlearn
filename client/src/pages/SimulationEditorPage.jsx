@@ -14,7 +14,7 @@ import { useApiData } from '../hooks/useApiData'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const linkButton =
-  'inline-flex items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 ring-inset hover:bg-slate-50'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-slate-800 shadow-xs ring-1 ring-slate-300 ring-inset transition-colors hover:bg-slate-50'
 
 function NewSimulation() {
   useDocumentTitle('New simulation')
@@ -34,9 +34,9 @@ function NewSimulation() {
         <Link to="/manage/simulations" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
           ← Simulations
         </Link>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">New simulation</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">New simulation</h1>
       </div>
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
         <SimulationForm
           defaultModuleId={searchParams.get('module') ?? ''}
           onSubmit={create}
@@ -120,7 +120,7 @@ function EditSimulation({ simulationId }) {
       </Link>
       {notice && <Alert variant="success">{notice}</Alert>}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -130,7 +130,7 @@ function EditSimulation({ simulationId }) {
                 <span className="text-xs font-medium text-slate-500">🔒 Has learner runs (cannot be deleted)</span>
               )}
             </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">{simulation.title}</h1>
+            <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">{simulation.title}</h1>
             <p className="mt-1 text-sm text-slate-600">
               Module:{' '}
               <Link to={`/learn/${simulation.learningModule}`} className="text-brand-700 hover:underline">

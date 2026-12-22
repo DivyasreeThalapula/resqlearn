@@ -70,11 +70,15 @@ export function QuizTimer({ expiresAt, serverNow, onExpire }) {
   return (
     <>
       <div
-        className={`rounded-lg px-3 py-1.5 font-mono text-lg font-semibold tabular-nums ${urgent ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-800'}`}
+        className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-lg font-black tabular-nums ring-1 ${urgent ? 'animate-shimmer bg-red-50 text-red-700 ring-red-200' : 'bg-slate-50 text-slate-800 ring-slate-200'}`}
         role="timer"
         aria-live="off"
         aria-label={`Time left ${formatCountdown(remaining)}`}
       >
+        <svg viewBox="0 0 24 24" className="size-4.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l2.5 1.5M9.5 2.5h5" />
+        </svg>
         {formatCountdown(remaining)}
       </div>
       <LiveRegion message={announcement} politeness="polite" />

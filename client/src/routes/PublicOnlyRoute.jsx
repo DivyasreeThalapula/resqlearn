@@ -15,7 +15,7 @@ export function PublicOnlyRoute() {
   const { status } = useAuth()
   const location = useLocation()
 
-  if (status === 'loading') return <FullPageLoader label="Checking your session…" />
+  if (status === 'loading') return <FullPageLoader label="Checking your session…" fullscreen />
 
   if (status === 'authenticated') {
     const from = location.state?.from

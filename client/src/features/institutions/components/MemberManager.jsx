@@ -154,14 +154,14 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
           message={isFiltered ? 'Try a different name, email or status.' : canAdd ? `Add the first ${singular} to get started.` : null}
         />
       ) : (
-        <div className={`overflow-x-auto rounded-xl border border-slate-200 bg-white ${isLoading ? 'opacity-60' : ''}`}>
+        <div className={`overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-sm ${isLoading ? 'opacity-60' : ''}`}>
           <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <thead className="bg-slate-50/80 text-left text-xs font-extrabold tracking-wide text-slate-600 uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3">Name</th>
                 <th scope="col" className="px-4 py-3">Email</th>
                 <th scope="col" className="px-4 py-3">Status</th>
-                <th scope="col" className="hidden px-4 py-3 md:table-cell">Added</th>
+                <th scope="col" className="hidden px-4 py-3 xl:table-cell">Added</th>
                 <th scope="col" className="px-4 py-3 text-right">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -170,21 +170,21 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
             <tbody className="divide-y divide-slate-100">
               {members.map((member) => (
                 <tr key={member.id}>
-                  <td className="px-4 py-3 font-medium text-slate-900">{member.name}</td>
-                  <td className="px-4 py-3 break-all text-slate-600">{member.email}</td>
+                  <td className="px-4 py-3 font-extrabold whitespace-nowrap text-slate-900">{member.name}</td>
+                  <td className="px-4 py-3 text-slate-600 [overflow-wrap:anywhere]">{member.email}</td>
                   <td className="px-4 py-3">
                     <StatusBadge isActive={member.isActive} />
                     {kind === 'students' && (
                       <p className="mt-1 text-xs whitespace-nowrap text-slate-500">{consentSummary(member.privacy)}</p>
                     )}
                   </td>
-                  <td className="hidden px-4 py-3 text-slate-600 md:table-cell">{formatDate(member.createdAt)}</td>
+                  <td className="hidden px-4 py-3 whitespace-nowrap text-slate-600 xl:table-cell">{formatDate(member.createdAt)}</td>
                   <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2 whitespace-nowrap">
+                    <div className="flex justify-end gap-0.5 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => setDialog({ type: 'edit', member })}
-                        className="font-semibold text-brand-600 hover:text-brand-700"
+                        className="rounded-lg px-2 py-1 font-bold text-brand-700 hover:bg-brand-50"
                         aria-label={`Edit ${member.name}`}
                       >
                         Edit
@@ -192,7 +192,7 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
                       <button
                         type="button"
                         onClick={() => setDialog({ type: 'reset', member })}
-                        className="font-semibold text-slate-600 hover:text-slate-800"
+                        className="rounded-lg px-2 py-1 font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                         aria-label={`Reset password for ${member.name}`}
                       >
                         Reset password
@@ -201,7 +201,7 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
                         <button
                           type="button"
                           onClick={() => setDialog({ type: 'consent', member })}
-                          className="font-semibold text-slate-600 hover:text-slate-800"
+                          className="rounded-lg px-2 py-1 font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                           aria-label={`Age and consent for ${member.name}`}
                         >
                           Consent
@@ -210,7 +210,7 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
                       <button
                         type="button"
                         onClick={() => downloadData(member)}
-                        className="font-semibold text-slate-600 hover:text-slate-800"
+                        className="rounded-lg px-2 py-1 font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                         aria-label={`Download ${member.name}'s data`}
                       >
                         Export data
@@ -218,7 +218,7 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
                       <button
                         type="button"
                         onClick={() => setDialog({ type: 'deleteData', member })}
-                        className="font-semibold text-red-600 hover:text-red-700"
+                        className="rounded-lg px-2 py-1 font-bold text-red-600 hover:bg-red-50 hover:text-red-700"
                         aria-label={`Delete ${member.name}'s personal data`}
                       >
                         Delete data
@@ -227,7 +227,7 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
                         <button
                           type="button"
                           onClick={() => setDialog({ type: 'deactivate', member })}
-                          className="font-semibold text-red-600 hover:text-red-700"
+                          className="rounded-lg px-2 py-1 font-bold text-red-600 hover:bg-red-50 hover:text-red-700"
                           aria-label={`Deactivate ${member.name}`}
                         >
                           Deactivate
@@ -236,7 +236,7 @@ export function MemberManager({ institutionId, kind, canAdd = true, onChanged })
                         <button
                           type="button"
                           onClick={() => activate(member)}
-                          className="font-semibold text-emerald-700 hover:text-emerald-800"
+                          className="rounded-lg px-2 py-1 font-bold text-emerald-700 hover:bg-emerald-50"
                           aria-label={`Activate ${member.name}`}
                         >
                           Activate

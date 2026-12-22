@@ -2,6 +2,12 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
+import { buttonClasses } from '../components/ui/buttonStyles'
+import { CardHeader } from '../components/ui/Card'
+import { Icon } from '../components/ui/Icon'
+import { PageHeader } from '../components/ui/PageHeader'
+import { ResponsiveTable } from '../components/ui/ResponsiveTable'
+import { ProgressBar } from '../features/learning/components/ProgressBar'
 import { EmptyState } from '../components/ui/EmptyState'
 import { FullPageLoader } from '../components/ui/FullPageLoader'
 import { Pagination } from '../components/ui/Pagination'
@@ -16,7 +22,7 @@ const fmtPct = (v) => (v === null || v === undefined ? '—' : `${v}%`)
 const fmtDate = (v) => (v ? new Date(v).toLocaleDateString() : '—')
 
 export function TeacherDashboardPage() {
-  useDocumentTitle('Teacher Dashboard')
+  useDocumentTitle('Teacher dashboard')
 
   const [selectedClassId, setSelectedClassId] = useState('')
   const [from, setFrom] = useState('')
@@ -90,36 +96,29 @@ export function TeacherDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold tracking-wide text-alert-600 uppercase">
-            Teacher
-          </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
-            Class Progress & Reports
-          </h1>
-        </div>
-
-        {effectiveSelectedClassId && (
-          <a
-            href={reportsApi.teacherClassCsvUrl(effectiveSelectedClassId, {
-              from,
-              to,
-            })}
-            className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-          >
-            Export CSV
-          </a>
-        )}
-      </div>
+      <PageHeader
+        eyebrow="Teacher"
+        title="Class progress & reports"
+        icon="chart"
+        description="See how your students are getting on, and spot who might need a hand."
+        actions={
+          effectiveSelectedClassId && (
+            <a
+              href={reportsApi.teacherClassCsvUrl(effectiveSelectedClassId, { from, to })}
+              className={buttonClasses({ variant: 'secondary' })}
+            >
+              <Icon name="download" className="size-4.5" />
+              Export CSV
+            </a>
+          )
+        }
+      />
 
       {(overviewError || reportError || studentError) && (
-        <Alert variant="error">
-          {(overviewError || reportError || studentError)?.message}
-        </Alert>
+        <Alert variant="error">{(overviewError || reportError || studentError)?.message}</Alert>
       )}
 
-      <div className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3">
+      <div className="grid gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:grid-cols-3">
         <Select
           label="Assigned class"
           value={effectiveSelectedClassId}
@@ -128,12 +127,8 @@ export function TeacherDashboardPage() {
             setSelectedStudentId(null)
             setPage(1)
           }}
-          options={classes.map((c) => ({
-            value: c.id,
-            label: `${c.name} (${c.academicYear})`,
-          }))}
+          options={classes.map((c) => ({ value: c.id, label: `${c.name} (${c.academicYear})` }))}
         />
-
         <TextField
           label="From date"
           type="date"
@@ -143,7 +138,6 @@ export function TeacherDashboardPage() {
             setPage(1)
           }}
         />
-
         <TextField
           label="To date"
           type="date"
@@ -157,21 +151,14 @@ export function TeacherDashboardPage() {
 
       {activeOverview && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            label="Students"
-            value={activeOverview.studentCount}
-          />
-          <StatCard
-            label="Module completion"
-            value={fmtPct(activeOverview.moduleCompletionRatePct)}
-          />
-          <StatCard
-            label="Quiz average"
-            value={fmtPct(activeOverview.quizAvgPct)}
-          />
+          <StatCard label="Students" value={activeOverview.studentCount} icon="users" tone="sky" />
+          <StatCard label="Module completion" value={fmtPct(activeOverview.moduleCompletionRatePct)} icon="book" tone="brand" />
+          <StatCard label="Quiz average" value={fmtPct(activeOverview.quizAvgPct)} icon="quiz" tone="amber" />
           <StatCard
             label="Simulations started"
             value={activeOverview.simulationRunsStarted}
+            icon="compass"
+            tone="emerald"
             hint={`${activeOverview.simulationRunsCompleted} completed · ${activeOverview.simulationRunsInProgress} in progress`}
           />
         </div>
@@ -180,89 +167,104 @@ export function TeacherDashboardPage() {
       {!effectiveSelectedClassId ? (
         <EmptyState
           title="No classes assigned"
-          description="Contact your institution administrator to be assigned to a class."
+          message="Contact your institution administrator to be assigned to a class."
         />
       ) : loadingReport && !report ? (
         <FullPageLoader label="Loading student metrics…" />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-600 uppercase">
-              <tr>
-                <th className="px-4 py-3">Student</th>
-                <th className="px-4 py-3">Modules</th>
-                <th className="px-4 py-3">Quiz avg</th>
-                <th className="px-4 py-3">Quiz pass</th>
-                <th className="px-4 py-3">Simulations</th>
-                <th className="px-4 py-3">Last active</th>
-                <th className="px-4 py-3">Details</th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-slate-100">
-              {(report?.students ?? []).map((s) => (
-                <tr key={s.studentId}>
-                  <td className="px-4 py-3 font-medium text-slate-900">
+        <section aria-labelledby="students-heading" className="space-y-3">
+          <h2 id="students-heading" className="text-lg font-extrabold text-slate-900">
+            Students
+          </h2>
+          <ResponsiveTable
+            caption="Student progress"
+            rowKey={(s) => s.studentId}
+            emptyMessage="No students in this class yet."
+            rows={report?.students ?? []}
+            columns={[
+              {
+                key: 'name',
+                label: 'Student',
+                render: (s) => (
+                  <span className="flex items-center gap-2.5 font-extrabold text-slate-900">
+                    <span className="hidden size-8 items-center justify-center rounded-full bg-slate-100 text-xs font-black text-slate-600 md:inline-flex">
+                      {s.name
+                        .split(' ')
+                        .map((p) => p[0])
+                        .slice(0, 2)
+                        .join('')}
+                    </span>
                     {s.name}
-                  </td>
-                  <td className="px-4 py-3">
-                    {s.modulesCompleted}/{s.modulesStarted} (
-                    {fmtPct(s.moduleCompletionRatePct)})
-                  </td>
-                  <td className="px-4 py-3">{fmtPct(s.quizAvgPct)}</td>
-                  <td className="px-4 py-3">{fmtPct(s.quizPassRatePct)}</td>
-                  <td className="px-4 py-3">
+                  </span>
+                ),
+              },
+              {
+                key: 'modules',
+                label: 'Modules',
+                render: (s) => (
+                  <span className="inline-block w-36 text-left">
+                    <span className="text-xs font-bold text-slate-600">
+                      {s.modulesCompleted}/{s.modulesStarted} completed
+                    </span>
+                    <ProgressBar value={s.moduleCompletionRatePct ?? 0} size="sm" showLabel={false} label={`${s.name} module completion`} />
+                  </span>
+                ),
+              },
+              { key: 'quizAvg', label: 'Quiz avg', render: (s) => <ScoreChip value={s.quizAvgPct} /> },
+              { key: 'quizPass', label: 'Quiz pass', render: (s) => <span className="font-bold tabular-nums">{fmtPct(s.quizPassRatePct)}</span> },
+              {
+                key: 'sims',
+                label: 'Simulations',
+                render: (s) => (
+                  <span className="text-slate-700">
                     {s.simulationRunsCompleted}/{s.simulationRunsStarted} done
-                    ({s.simulationRunsInProgress} active)
-                  </td>
-                  <td className="px-4 py-3">
-                    {fmtDate(s.lastActiveAt)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Button
-                      variant="secondary"
-                      onClick={() => setSelectedStudentId(s.studentId)}
-                    >
-                      Inspect
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {report?.pagination && (
-            <Pagination
-              page={report.pagination.page}
-              limit={report.pagination.limit}
-              total={report.pagination.total}
-              onPageChange={setPage}
-            />
-          )}
-        </div>
+                    {s.simulationRunsInProgress ? ` (${s.simulationRunsInProgress} active)` : ''}
+                  </span>
+                ),
+              },
+              { key: 'last', label: 'Last active', render: (s) => <span className="text-slate-600">{fmtDate(s.lastActiveAt)}</span> },
+              {
+                key: 'details',
+                label: 'Details',
+                render: (s) => (
+                  <Button
+                    variant={selectedStudentId === s.studentId ? 'soft' : 'secondary'}
+                    size="sm"
+                    icon="eye"
+                    onClick={() => setSelectedStudentId(s.studentId)}
+                  >
+                    Inspect
+                  </Button>
+                ),
+              },
+            ]}
+          />
+          {report?.pagination && <Pagination pagination={report.pagination} onPageChange={setPage} itemLabel="students" />}
+        </section>
       )}
 
       {studentDetail && (
-        <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-900">
-              {studentDetail.student.name} — Detailed Progress
-            </h2>
-            <Button
-              variant="secondary"
-              onClick={() => setSelectedStudentId(null)}
-            >
+        <section className="animate-rise-in space-y-4 rounded-3xl border border-brand-200 bg-white p-5 shadow-md sm:p-6" aria-labelledby="student-detail-heading">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <CardHeader id="student-detail-heading" icon="user" title={`${studentDetail.student.name}: detailed progress`} />
+            <Button variant="ghost" size="sm" icon="x" onClick={() => setSelectedStudentId(null)}>
               Close
             </Button>
           </div>
-
-          <p className="text-sm text-slate-600">
-            Modules: {studentDetail.modulesProgress.length} · Quiz attempts:{' '}
-            {studentDetail.quizAttempts.length} · Simulation runs:{' '}
-            {studentDetail.simulationRuns.length}
-          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <StatCard label="Modules" value={studentDetail.modulesProgress.length} icon="book" tone="brand" />
+            <StatCard label="Quiz attempts" value={studentDetail.quizAttempts.length} icon="quiz" tone="amber" />
+            <StatCard label="Simulation runs" value={studentDetail.simulationRuns.length} icon="compass" tone="sky" />
+          </div>
         </section>
       )}
     </div>
   )
+}
+
+/** A quiz average with a colour hint: green at 75%+, amber below 50%. */
+function ScoreChip({ value }) {
+  if (value === null || value === undefined) return <span className="text-slate-400">—</span>
+  const tone = value >= 75 ? 'bg-emerald-50 text-emerald-700' : value >= 50 ? 'bg-slate-100 text-slate-700' : 'bg-alert-50 text-alert-800'
+  return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-sm font-extrabold tabular-nums ${tone}`}>{value}%</span>
 }

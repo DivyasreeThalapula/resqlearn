@@ -30,12 +30,12 @@ function NewModule() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <Link to="/manage/modules" className="text-sm font-semibold text-brand-600 hover:text-brand-700">← Modules</Link>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">New module</h1>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">New module</h1>
         {user.role === ROLES.INSTITUTION_ADMIN && (
           <p className="mt-1 text-sm text-slate-600">This module will be visible only to your institution once published.</p>
         )}
       </div>
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
         <ModuleForm
           chooseAudience={user.role === ROLES.SUPER_ADMIN}
           onSubmit={create}
@@ -89,19 +89,19 @@ function EditModule({ moduleId }) {
       <Link to="/manage/modules" className="text-sm font-semibold text-brand-600 hover:text-brand-700">← Modules</Link>
       {notice && <Alert variant="success">{notice}</Alert>}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <ModuleStatusBadge status={module.status} />
               <ScopeBadge scope={module.scope} />
             </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">{module.title}</h1>
+            <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">{module.title}</h1>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
               to={`/learn/${module.id}`}
-              className="inline-flex items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 ring-inset hover:bg-slate-50"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-slate-800 shadow-xs ring-1 ring-slate-300 ring-inset transition-colors hover:bg-slate-50"
             >
               Preview
             </Link>
@@ -133,28 +133,28 @@ function EditModule({ moduleId }) {
         onUpdated={setModuleOverride}
       />
 
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Quizzes</h2>
+          <h2 className="text-lg font-extrabold text-slate-900">Quizzes</h2>
           <p className="text-sm text-slate-600">Quizzes in this module reach the same learners as the module.</p>
         </div>
         <Link
           to={`/manage/quizzes/new?module=${module.id}`}
-          className="inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-700"
         >
           Add quiz
         </Link>
       </section>
       <ModuleQuizzes moduleId={module.id} publishedOnly={false} title="This module's quizzes" />
 
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Simulations</h2>
+          <h2 className="text-lg font-extrabold text-slate-900">Simulations</h2>
           <p className="text-sm text-slate-600">Branching simulations in this module reach the same learners as the module.</p>
         </div>
         <Link
           to={`/manage/simulations/new?module=${module.id}`}
-          className="inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-700"
         >
           Add simulation
         </Link>

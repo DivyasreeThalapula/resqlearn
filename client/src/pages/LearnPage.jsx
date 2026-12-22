@@ -30,7 +30,7 @@ function ModuleSection({ title, description, scope, query, page, onPageChange, i
   return (
     <section aria-labelledby={`${scope}-heading`} className="space-y-4">
       <div>
-        <h2 id={`${scope}-heading`} className="text-xl font-semibold text-slate-900">
+        <h2 id={`${scope}-heading`} className="text-xl font-extrabold text-slate-900">
           {title}
         </h2>
         <p className="text-sm text-slate-600">{description}</p>
@@ -76,8 +76,8 @@ export function LearnPage() {
   return (
     <div className="space-y-10">
       <div>
-        <p className="text-sm font-semibold tracking-wide text-alert-600 uppercase">Learn. Prepare. Respond.</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Learning modules</h1>
+        <p className="text-xs font-extrabold tracking-[0.12em] text-alert-700 uppercase">Learn. Prepare. Respond.</p>
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">Learning modules</h1>
         <p className="mt-2 max-w-2xl text-slate-600">Short, practical lessons on staying safe before, during and after disasters.</p>
       </div>
 

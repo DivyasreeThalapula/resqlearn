@@ -31,7 +31,7 @@ export function RecoveryCodesPanel({ codes, onDone }) {
 
   return (
     <section className="space-y-5" aria-labelledby="recovery-title">
-      <h2 id="recovery-title" className="text-2xl font-bold tracking-tight text-slate-900">
+      <h2 id="recovery-title" className="text-2xl font-extrabold tracking-tight text-slate-900">
         {t('mfa.recoveryTitle')}
       </h2>
       <Alert variant="warning">{t('mfa.recoveryWarning')}</Alert>
